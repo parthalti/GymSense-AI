@@ -7,7 +7,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 ## Product principles
 - Real member registration and login. No demo login or shared accounts.
 - Persistent records for members, workout sessions, and exercise results.
-- Members can access only their own workout data.
+- Members can access only their own workout data. Browser sessions use HttpOnly cookies; state-changing requests require CSRF validation.
 - Webcam processing is local by default; raw video is not uploaded or stored.
 - Analytics are calculated from saved records. New accounts show honest empty states, never fabricated activity.
 - Movement feedback is informational, not medical advice or a guarantee against injury.
@@ -27,7 +27,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 
 ## Backend currently implemented
 - Member registration, login, and authenticated member profile.
-- Argon2 password hashing and JWT bearer authentication.
+- Argon2 password hashing, short-lived HttpOnly browser session cookies, CSRF and Origin checks, and JWT validation. Registration and login are rate-limited per IP for preview use.
 - Start a workout session, record exercises/reps, finish a session, and list/view personal history.
 - Session endpoints enforce ownership: a member cannot read or modify another member's session.
 - Alembic-managed schema migrations; the API no longer creates or changes tables during application startup.
