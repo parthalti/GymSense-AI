@@ -31,22 +31,26 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 - Start a workout session, record exercises/reps, finish a session, and list/view personal history.
 - Session endpoints enforce ownership: a member cannot read or modify another member's session.
 - Alembic-managed schema migrations; the API no longer creates or changes tables during application startup.
-- Automated API tests cover account creation, login, session persistence, and cross-account access isolation.
+- Automated API tests cover account creation, cookie login, CSRF rejection, account deletion, session persistence, and cross-account access isolation.
 
 ### API endpoints
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /api/health | API liveness |\n| GET | /api/health/ready | API and PostgreSQL readiness |
+| GET | /api/health | API liveness |
+| GET | /api/health/ready | API and PostgreSQL readiness |
 | POST | /api/auth/register | Create a member account |
 | POST | /api/auth/login | Authenticate a member |
+| GET | /api/auth/csrf | Issue a CSRF token for browser requests |
+| POST | /api/auth/logout | End the current browser session |
 | GET | /api/auth/me | Current authenticated member |
+| DELETE | /api/auth/account | Delete your account and associated workout history after password confirmation |
 | POST | /api/sessions | Start a workout |
 | GET | /api/sessions | List your workout history |
 | GET | /api/sessions/{session_id} | View one of your sessions |
 | POST | /api/sessions/{session_id}/exercises | Save exercise name and rep count |
 | POST | /api/sessions/{session_id}/finish | Finish and persist session duration |
 
-Send the access token as `Authorization: Bearer <token>` for protected endpoints. Register/login request and response schemas are visible in the API docs.
+Browser authentication uses an HttpOnly cookie. Fetch `/api/auth/csrf` before login or registration, then send the returned token in `X-CSRF-Token` for state-changing cookie-authenticated requests. Register/login do not expose the session token to JavaScript.
 
 ## Local setup
 1. Install Python 3.11+ and PostgreSQL.
