@@ -81,7 +81,7 @@ Vite variables prefixed with `VITE_` are public and embedded in browser assets. 
 4. When prompted for `DATABASE_URL`, enter the Neon connection string. Render generates `JWT_SECRET_KEY` automatically. Confirm `COOKIE_SECURE=true`, `FORWARDED_ALLOW_IPS=*`, and `CORS_ORIGINS` matches the assigned site origin.
 5. The frontend and API are served from the same Render origin. If Render assigns a different URL, update `CORS_ORIGINS` to that exact origin, including `https://` and no trailing slash.
 6. Deploy the Blueprint. The API's free-tier start command runs `alembic upgrade head` before starting Uvicorn. This is intentionally a single-instance preview setup; do not scale it to multiple replicas.
-7. Verify `GET /api/health` and `GET /api/health/ready`, then verify registration, login, profile loading and a test workout using a separate test account. Confirm account isolation before any wider testing.
+7. Verify `GET /api/health` and `GET /api/health/ready`, then test real verification-email delivery, verified login, password-reset delivery and completion, profile loading, logout, and a test workout using a separate test account. Confirm account isolation before any wider testing.
 
 The Render free tier does not provide the paid pre-deploy migration command, so the Blueprint runs the idempotent Alembic upgrade at API startup. If moving to a multi-instance or paid production deployment, switch migrations to a single pre-deploy/release job and do not run them concurrently from every replica.
 
@@ -116,14 +116,14 @@ See [the current data inventory](PRIVACY_DATA_INVENTORY.md) for the fields store
 - The readiness endpoint verifies a basic PostgreSQL connection, but it is not a backup, restore, or full operational monitoring system.
 - Browser authentication now uses a short-lived `HttpOnly`, `Secure`, `SameSite=Lax` cookie in the hosted same-origin setup. Local development also uses `SameSite=Lax`. State-changing cookie-authenticated requests require a matching CSRF token and allowed Origin. A security review is still required before public use.
 - Registration and login now have limits (10 registrations/hour and 10 login attempts/minute) keyed to the client address observed by the API. The in-process counters reset on service restart and are not shared across instances; verify Render's forwarded client-IP behavior, and use a shared store plus monitoring before scaling or unrestricted public access.
-- Email verification and password recovery are not implemented. Password-confirmed account deletion is implemented and cascades through the member's workout history.
+- Email verification and password recovery are implemented with one-time, expiring tokens. Real Resend delivery remains unconfigured and untested until an adult account owner verifies the sender domain and supplies the secret.
 - A privacy notice, named support contact, retention/deletion policy and terms have not been finalized. Do not publish placeholder legal text or collect sensitive personal information.
 - A generated `frontend/package-lock.json` is now committed. CI and the Render build use `npm ci` for reproducible dependency installation.
 - Keep the research CSV export optional and adult-consent restricted; do not collect data from minors.
 
 ## Frontend response headers
 
-FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS on HTTPS responses, and no-cache behavior for API responses. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).
+FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS on HTTPS responses, and no-cache behavior for API responses. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first.
 
 ## Free-tier limitations and launch boundary
 
@@ -132,7 +132,7 @@ FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Opti
 - Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because the Resend sender domain and API key have not yet been configured or delivery tested, and legal/privacy materials, backup/restore validation, and durable shared rate-limit storage remain unresolved, do not invite public users yet. A controlled private preview may be considered only after the deployment recheck passes.
 - Neon Free currently includes 1 GB of storage and 100 CU-hours per project/month. Monitor usage and keep a separate export of any data you need to retain.
 - Free-tier limits and terms can change. Check provider dashboards before deployment and monitor usage; do not add a payment method or upgrade plan without reviewing the cost.
-- Before inviting the public, add and review a privacy notice, support contact, retention schedule, email verification and recovery, a shared rate-limit store, backup/restore procedures and stronger operational monitoring. Account deletion is implemented, but its user-facing process and retention implications should be included in the reviewed notice.
+- Before inviting the public, add and review a privacy notice, support contact, retention schedule, confirm real Resend verification and recovery delivery, a shared rate-limit store, backup/restore procedures and stronger operational monitoring. Account deletion is implemented, but its user-facing process and retention implications should be included in the reviewed notice.
 
 ## Pre-launch checklist
 
