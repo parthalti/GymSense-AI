@@ -72,7 +72,7 @@ The current app is a single-page application. Configure the static host to serve
 4. When prompted for `DATABASE_URL`, enter the adjusted Neon connection string. Render generates `JWT_SECRET_KEY` automatically. The frontend's `VITE_API_URL` is set to the API service URL declared in the Blueprint.
 5. Confirm the frontend service URL matches the `CORS_ORIGINS` value on the API. If Render assigns a different URL, update `CORS_ORIGINS` in the API environment to the exact frontend origin, including `https://` and no trailing slash.
 6. Deploy the Blueprint. The API's free-tier start command runs `alembic upgrade head` before starting Uvicorn. This is intentionally a single-instance preview setup; do not scale it to multiple replicas.
-7. Verify `GET /api/health`, then verify registration, login, profile loading and a test workout using a separate test account. Confirm account isolation before any wider testing.
+7. Verify `GET /api/health` and `GET /api/health/ready`, then verify registration, login, profile loading and a test workout using a separate test account. Confirm account isolation before any wider testing.
 
 The Render free tier does not provide the paid pre-deploy migration command, so the Blueprint runs the idempotent Alembic upgrade at API startup. If moving to a multi-instance or paid production deployment, switch migrations to a single pre-deploy/release job and do not run them concurrently from every replica.
 
@@ -82,7 +82,7 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 - Set `VITE_API_URL` to the HTTPS API origin and `CORS_ORIGINS` to the exact HTTPS frontend origin.
 - Test camera permission and MediaPipe model loading on the deployed HTTPS site, on supported desktop and mobile browsers.
 - Confirm camera frames remain in the browser and are not sent to the API.
-- The current health endpoint confirms that the API process responds; it is not a database readiness or full dependency check.
+- `/api/health` is a liveness probe; `/api/health/ready` executes `SELECT 1` against PostgreSQL and returns HTTP 503 if the database is unavailable. Render uses the readiness endpoint for deployment health checks.
 
 ## Launch safety checklist
 
@@ -102,7 +102,7 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 ## Current limitations to resolve or accept before public launch
 
 - Rep estimates are experimental and have not been validated as a reliable coaching or medical feature.
-- The current health endpoint does not verify database connectivity.
+- The readiness endpoint verifies a basic PostgreSQL connection, but it is not a backup, restore, or full operational monitoring system.
 - No production monitoring, alerting, rate limiting, email verification, password reset or account deletion workflow is documented as implemented.
 - Public launch requires a privacy notice and clear handling of member account/workout records.
 - Keep the research CSV export optional and adult-consent restricted; do not collect data from minors.
@@ -122,7 +122,7 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 - [ ] Neon connection string is stored only in Render's secret environment settings.
 - [ ] Render `CORS_ORIGINS` exactly matches the frontend HTTPS origin.
 - [ ] Frontend `VITE_API_URL` points to the API HTTPS origin.
-- [ ] API health endpoint responds after cold start.
+- [ ] API liveness (`/api/health`) and database readiness (`/api/health/ready`) respond after cold start.
 - [ ] Registration, login, profile and workout history work with test accounts.
 - [ ] Cross-account access isolation is verified.
 - [ ] Camera permission and MediaPipe model loading work on the deployed HTTPS site.
