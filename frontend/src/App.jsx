@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import LiveWorkout from "./components/LiveWorkout";
 import {
   Activity, ArrowUpRight, Bell, Camera, Check, ChevronDown, CircleHelp,
   Clock3, Dumbbell, Flame, LayoutDashboard, LogOut, Menu, Plus, Settings,
@@ -64,12 +65,9 @@ function App() {
   }
 
   async function startSession() {
-    try {
-      await api.post("/api/sessions");
-      await loadDashboard();
-      setShowWorkout(true);
-      setNotice("Workout session created. Camera-based recognition is the next integration milestone.");
-    } catch (e) { setError(e.response?.data?.detail || "Could not start a session."); }
+    setActive("Workout Studio");
+    setShowWorkout(true);
+    setError("");
   }
 
   async function addTestRecord() {
@@ -122,7 +120,7 @@ function App() {
           {notice && <div className="alert success"><Check size={17}/>{notice}<button onClick={()=>setNotice("")}><X size={16}/></button></div>}
 
           {active==="Profile" ? <section className="panel profile-panel"><div className="avatar profile-avatar">{(user.full_name||"U").slice(0,1).toUpperCase()}</div><div><h2>{user.full_name}</h2><p className="muted">{user.email}</p><span className="status-pill"><ShieldCheck size={14}/> Authenticated account</span></div></section> :
-          active==="Workout Studio" ? <WorkoutPanel onStart={startSession} onSave={addTestRecord} show={showWorkout} exercise={exercise} setExercise={setExercise} reps={reps} setReps={setReps} sessions={sessions}/> :
+          active==="Workout Studio" ? <LiveWorkout api={api} sessions={sessions} onCompleted={loadDashboard}/> :
           <>
             <section className="hero-card">
               <div className="hero-copy"><div className="hero-tag"><Zap size={13}/> THE NEXT REP STARTS HERE</div><h2>Train with purpose.<br/><span>Progress with insight.</span></h2><p>Your workout history, movement insights, and training space — together in one place.</p><button className="hero-btn" onClick={startSession}>Enter workout studio <ArrowUpRight size={17}/></button></div>
