@@ -197,8 +197,8 @@ def resend_verification(request: Request, payload: EmailRequest, response: Respo
         db.commit()
         try:
             send_action_email(user, raw_token, VERIFY_PURPOSE)
-        except EmailDeliveryError as exc:
-            raise HTTPException(status_code=503, detail="Email delivery is temporarily unavailable.") from exc
+        except EmailDeliveryError:
+            pass
     return {"status": "If the account needs verification, an email will be sent."}
 
 
