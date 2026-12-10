@@ -43,7 +43,7 @@ function fingers(hand) {
 
 export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
-  const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
+  const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0), loopRef=useRef(null);
   const repCounterRef=useRef(createRepCounterState()), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
   const repRef=useRef(0), repTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
   const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
@@ -151,7 +151,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       handRef.current=await createWithFallback(HandLandmarker,{baseOptions:{modelAssetPath:HAND_MODEL},runningMode:"VIDEO",numHands:1});
       setStatus("running");setMessage("Camera ready. Keep your full movement area in view.");
       say("Camera ready. Start when you are comfortable.");
-      rafRef.current=requestAnimationFrame(loop);
+      rafRef.current=requestAnimationFrame(loopRef.current);
     } catch(e) {
       stopCamera();
       const failedSessionId=sessionRef.current;
@@ -237,6 +237,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     } else handleGesture("",now);
     rafRef.current=requestAnimationFrame(loop);
   },[handleGesture,say]);
+  loopRef.current=loop;
 
   useEffect(()=>()=>{stopCamera();poseRef.current?.close();handRef.current?.close();if("speechSynthesis"in window)window.speechSynthesis.cancel();},[stopCamera]);
   useEffect(()=>{exerciseRef.current=exercise;},[exercise]);
