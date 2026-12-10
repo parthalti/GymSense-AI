@@ -93,7 +93,7 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 - [ ] No secrets or local `.env` files are present in the image or frontend build.
 - [ ] Alembic migrations complete successfully before API rollout.
 - [ ] CI is green for the exact commit being deployed.
-- [ ] Registration, login, logout, cookie persistence, CSRF rejection, authenticated profile and workout history work on the deployed environment.
+- [ ] Registration, login, logout, cookie persistence, CSRF rejection, password-confirmed account deletion, authenticated profile and workout history work on the deployed environment.
 - [ ] Cross-account access isolation has been verified.
 - [ ] Camera permissions and local model loading work over HTTPS.
 - [ ] Database backup and restore procedure is understood.
@@ -103,9 +103,9 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 
 - Rep estimates are experimental and have not been validated as a reliable coaching or medical feature.
 - The readiness endpoint verifies a basic PostgreSQL connection, but it is not a backup, restore, or full operational monitoring system.
-- Browser authentication now uses a short-lived `HttpOnly`, `SameSite=Lax` cookie, with `Secure` enabled by the Render Blueprint. State-changing cookie-authenticated requests require a matching CSRF token and allowed Origin. A security review is still required before public use.
+- Browser authentication now uses a short-lived `HttpOnly` cookie; the Render Blueprint enables `Secure` and `SameSite=None` for the separately hosted frontend/API origins, while local development uses `SameSite=Lax`. State-changing cookie-authenticated requests require a matching CSRF token and allowed Origin. A security review is still required before public use.
 - Registration and login now have per-IP limits (10 registrations/hour and 10 login attempts/minute) using an in-process limiter. Counters reset on service restart and are not shared across instances; use a shared store and monitoring before scaling or unrestricted public access.
-- Email verification, password recovery and self-service account deletion are not implemented.
+- Email verification and password recovery are not implemented. Password-confirmed account deletion is implemented and cascades through the member's workout history.
 - A privacy notice, named support contact, retention/deletion policy and terms have not been finalized. Do not publish placeholder legal text or collect sensitive personal information.
 - The frontend does not yet have a committed `package-lock.json`; npm dependency resolution is therefore not reproducible. Generate and commit a real lockfile, then switch CI and Render to `npm ci` before deployment.
 - Keep the research CSV export optional and adult-consent restricted; do not collect data from minors.
