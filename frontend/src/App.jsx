@@ -10,11 +10,19 @@ import {
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
 let csrfToken = "";
+let csrfPromise = null;
 const client = axios.create({ baseURL: API, withCredentials: true });
 
 async function refreshCsrf() {
-  const { data } = await client.get("/api/auth/csrf");
-  csrfToken = data.csrf_token;
+  if (!csrfPromise) {
+    csrfPromise = client.get("/api/auth/csrf")
+      .then(({ data }) => {
+        csrfToken = data.csrf_token;
+        return csrfToken;
+      })
+      .finally(() => { csrfPromise = null; });
+  }
+  return csrfPromise;
 }
 const cx = (...v) => v.filter(Boolean).join(" ");
 
