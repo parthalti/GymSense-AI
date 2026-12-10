@@ -59,7 +59,8 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         if(totalReps>0) await api.post(`/api/sessions/${sessionRef.current}/exercises`,{exercise_name:exerciseName,reps:totalReps});
       }
       await api.post(`/api/sessions/${sessionRef.current}/finish`);
-      setMessage(`Saved ${repRef.current} ${exerciseRef.current} reps to your workout history.`);
+      const savedReps=Object.values(repTotalsRef.current).reduce((sum,value)=>sum+value,0);
+      setMessage(`Saved ${savedReps} total reps across ${Object.keys(repTotalsRef.current).length} exercise(s) to your workout history.`);
       say("Workout session saved.");
       stopCamera(); sessionRef.current=null; setSessionId(null);
       await onCompleted?.();
