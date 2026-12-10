@@ -55,6 +55,8 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Compile backend modules
         run: python -m compileall -q backend/app backend/tests vision
+      - name: Build production API container
+        run: docker build -f backend/Dockerfile -t gymsense-api:ci .
       - name: Apply PostgreSQL migrations
         working-directory: backend
         env:
