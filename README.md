@@ -70,7 +70,7 @@ The backend loads the root `.env` file regardless of whether Uvicorn is launched
 4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`).
 5. Run `npm run dev` and open http://localhost:5173.
 
-The current frontend includes real registration/login, authenticated profile loading, workout session creation, manual exercise-record testing, and personal workout history. The camera/AI recognition panel is a clearly labelled integration placeholder; it does not claim to detect movement yet. Keep the backend running while using the frontend.
+The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses MediaPipe Pose and Hand Landmarker in the browser for local pose landmarks, angle-based rep estimates for squats, push-ups, and bicep curls, and debounced hand-gesture controls. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
 
 ## Privacy and access control
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
