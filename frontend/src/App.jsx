@@ -8,7 +8,7 @@ import {
   ShieldCheck, Sparkles, Target, TrendingUp, UserRound, X, Zap
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "";
 let csrfToken = "";
 let csrfPromise = null;
 const client = axios.create({ baseURL: API, withCredentials: true });
