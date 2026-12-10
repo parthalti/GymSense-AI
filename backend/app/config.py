@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     cors_origins: list[str] = ["http://localhost:5173"]
     cookie_secure: bool = False
+    resend_api_key: str | None = None
+    email_from_address: str | None = None
+    app_base_url: str = "http://localhost:5173"
+    email_token_expire_minutes: int = 30
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
