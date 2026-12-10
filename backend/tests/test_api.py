@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -23,6 +24,8 @@ class WorkoutApiTests(unittest.TestCase):
         cls.client = TestClient(app)
 
     def setUp(self):
+        self.email_sender_patch = patch("app.routes_auth.send_action_email")
+        self.mock_send_email = self.email_sender_patch.start()
         Base.metadata.create_all(bind=self.engine)
 
         def override_get_db():
@@ -35,6 +38,7 @@ class WorkoutApiTests(unittest.TestCase):
         app.dependency_overrides[get_db] = override_get_db
 
     def tearDown(self):
+        self.email_sender_patch.stop()
         app.dependency_overrides.clear()
         Base.metadata.drop_all(bind=self.engine)
 
@@ -48,7 +52,7 @@ class WorkoutApiTests(unittest.TestCase):
         return {"X-CSRF-Token": token}
 
     def register(self, email):
-        return self.client.post(
+        response = self.client.post(
             "/api/auth/register",
             headers=self.csrf_headers(),
             json={
@@ -57,6 +61,17 @@ class WorkoutApiTests(unittest.TestCase):
                 "password": "a-long-test-password-123",
             },
         )
+        if response.status_code == 201:
+            with self.TestSession() as db:
+                user = db.scalar(select(User).where(User.email == email.lower()))
+                user.email_verified = True
+                db.commit()
+            self.client.post(
+                "/api/auth/login",
+                headers=self.csrf_headers(),
+                json={"email": email, "password": "a-long-test-password-123"},
+            )
+        return response
 
     def token_for(self, email):
         with self.TestSession() as db:
@@ -81,7 +96,8 @@ class WorkoutApiTests(unittest.TestCase):
         registered = self.register("member@example.com")
         self.assertEqual(registered.status_code, 201)
         self.assertNotIn("access_token", registered.json())
-        self.assertIn("httponly", registered.headers["set-cookie"].lower())
+        self.assertNotIn("gs_access", registered.headers.get("set-cookie", "").lower())
+        self.assertIn("httponly", login.headers["set-cookie"].lower())
 
         current = self.client.get("/api/auth/me")
         self.assertEqual(current.status_code, 200)
@@ -98,6 +114,82 @@ class WorkoutApiTests(unittest.TestCase):
         signed_out = self.client.post("/api/auth/logout", headers=self.csrf_headers())
         self.assertEqual(signed_out.status_code, 200)
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+    def test_registration_requires_one_time_email_verification(self):
+        self.mock_send_email.reset_mock()
+        response = self.client.post(
+            "/api/auth/register",
+            headers=self.csrf_headers(),
+            json={
+                "full_name": "Unverified Member",
+                "email": "verify@example.com",
+                "password": "a-long-test-password-123",
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertNotIn("gs_access", response.headers.get("set-cookie", "").lower())
+        self.assertEqual(self.client.post(
+            "/api/auth/login",
+            headers=self.csrf_headers(),
+            json={"email": "verify@example.com", "password": "a-long-test-password-123"},
+        ).status_code, 403)
+        self.assertTrue(self.mock_send_email.called)
+        raw_token = self.mock_send_email.call_args.args[1]
+        verified = self.client.post("/api/auth/verify-email", json={"token": raw_token})
+        self.assertEqual(verified.status_code, 200)
+        self.assertEqual(verified.json()["status"], "verified")
+        self.assertEqual(
+            self.client.post("/api/auth/verify-email", json={"token": raw_token}).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/login",
+                headers=self.csrf_headers(),
+                json={"email": "verify@example.com", "password": "a-long-test-password-123"},
+            ).status_code,
+            200,
+        )
+
+    def test_password_reset_is_one_time_and_revokes_existing_sessions(self):
+        self.register("reset@example.com")
+        self.mock_send_email.reset_mock()
+        requested = self.client.post(
+            "/api/auth/forgot-password",
+            json={"email": "reset@example.com"},
+        )
+        self.assertEqual(requested.status_code, 202)
+        raw_token = self.mock_send_email.call_args.args[1]
+        reset = self.client.post(
+            "/api/auth/reset-password",
+            json={"token": raw_token, "password": "a-new-secure-password-456"},
+        )
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/reset-password",
+                json={"token": raw_token, "password": "another-new-password-789"},
+            ).status_code,
+            400,
+        )
+        login = self.client.post(
+            "/api/auth/login",
+            headers=self.csrf_headers(),
+            json={"email": "reset@example.com", "password": "a-new-secure-password-456"},
+        )
+        self.assertEqual(login.status_code, 200)
+
+    def test_forgot_password_response_does_not_disclose_unknown_email(self):
+        response = self.client.post(
+            "/api/auth/forgot-password",
+            json={"email": "unknown@example.com"},
+        )
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(
+            response.json(),
+            {"status": "If the account exists, a password reset email will be sent."},
+        )
 
     def test_cookie_authenticated_mutation_requires_csrf_header(self):
         registered = self.register("csrf@example.com")
