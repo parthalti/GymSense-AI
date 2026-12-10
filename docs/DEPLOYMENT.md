@@ -110,7 +110,11 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 - The frontend does not yet have a committed `package-lock.json`; npm dependency resolution is therefore not reproducible. Generate and commit a real lockfile, then switch CI and Render to `npm ci` before deployment.
 - Keep the research CSV export optional and adult-consent restricted; do not collect data from minors.
 
-## Frontend response headers\n\nThe Render Blueprint now configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS, and cache rules for hashed assets and `index.html`. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).\n\n## Free-tier limitations and launch boundary
+## Frontend response headers
+
+The Render Blueprint now configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS, and cache rules for hashed assets and `index.html`. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).
+
+## Free-tier limitations and launch boundary
 
 - Render Free web services spin down after 15 minutes idle and take about a minute to start again. The first login/API request may appear delayed.
 - Render Free web services have ephemeral local filesystems and can restart at any time. Store durable app records only in PostgreSQL, never in container files.
