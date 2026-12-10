@@ -47,6 +47,16 @@ def set_auth_cookie(response: Response, user: User) -> None:
 
 
 def issue_action_token(db: Session, user: User, purpose: str) -> str:
+    previous = db.scalars(
+        select(EmailActionToken).where(
+            EmailActionToken.user_id == user.id,
+            EmailActionToken.purpose == purpose,
+            EmailActionToken.used_at.is_(None),
+        )
+    ).all()
+    now = datetime.now(timezone.utc)
+    for item in previous:
+        item.used_at = now
     raw_token = secrets.token_urlsafe(32)
     db.add(
         EmailActionToken(
