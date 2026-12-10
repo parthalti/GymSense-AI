@@ -66,9 +66,9 @@ jobs:
           createdb -h 127.0.0.1 -U ci gymsense_legacy
           export DATABASE_URL=postgresql+psycopg://ci:ci@127.0.0.1:5432/gymsense_legacy
           alembic upgrade 0001_initial
-          psql "$DATABASE_URL" -c "INSERT INTO users (full_name, email, password_hash, created_at) VALUES ('Legacy Member', 'legacy@example.com', 'not-a-real-login-hash', NOW())"
+          psql "postgresql://ci:ci@127.0.0.1:5432/gymsense_legacy" -c "INSERT INTO users (full_name, email, password_hash, created_at) VALUES ('Legacy Member', 'legacy@example.com', 'not-a-real-login-hash', NOW())"
           alembic upgrade head
-          verified=$(psql "$DATABASE_URL" -tAc "SELECT email_verified FROM users WHERE email='legacy@example.com'")
+          verified=$(psql "postgresql://ci:ci@127.0.0.1:5432/gymsense_legacy" -tAc "SELECT email_verified FROM users WHERE email='legacy@example.com'")
           test "$verified" = "t"
       - name: Build production API container
         run: docker build -f backend/Dockerfile -t gymsense-api:ci .
