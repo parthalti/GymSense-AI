@@ -1,4 +1,6 @@
-import hmac\n\nfrom fastapi import Depends, FastAPI, HTTPException, Request, status
+import hmac
+
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -25,7 +27,19 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def add_security_headers(request, call_next):
+async def add_security_headers(request: Request, call_next):
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/"):
+        if request.url.path not in {"/api/auth/login", "/api/auth/register"}:
+            cookie_token = request.cookies.get("gs_csrf", "")
+            header_token = request.headers.get("x-csrf-token", "")
+            if not cookie_token or not header_token or not hmac.compare_digest(cookie_token, header_token):
+                raise HTTPException(status_code=403, detail="CSRF validation failed.")
+
+        origin = request.headers.get("origin")
+        allowed_origins = {item.rstrip("/") for item in settings.cors_origins}
+        if origin and origin.rstrip("/") not in allowed_origins:
+            raise HTTPException(status_code=403, detail="Origin is not allowed.")
+
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
