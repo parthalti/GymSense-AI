@@ -30,6 +30,6 @@ def get_current_user(
         raise credentials_error
 
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or not user.email_verified or payload.get("ver", 0) != user.auth_version:
         raise credentials_error
     return user
