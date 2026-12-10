@@ -78,7 +78,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const exportResearchCapture=()=>{
     if(!researchRowsRef.current.length)return;
     const columns=["session_id","exercise","timestamp","angle","visible","ground_truth_rep"];
-    const csv=[columns.join(","),...researchRowsRef.current.map(row=>columns.map(key=>String(row[key] ?? "")).join(","))].join("\\n");
+    const csv=[columns.join(","),...researchRowsRef.current.map(row=>columns.map(key=>String(row[key] ?? "")).join(","))].join("\n");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob);
     const anchor=document.createElement("a");
@@ -198,7 +198,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         }
       }
     }
-    if(researchActiveRef.current && now-researchLastSampleAtRef.current>=250){
+    if(researchActiveRef.current && !pausedRef.current && now-researchLastSampleAtRef.current>=250){
       researchLastSampleAtRef.current=now;
       researchRowsRef.current.push({
         session_id:researchSessionRef.current,
