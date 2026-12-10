@@ -39,6 +39,7 @@ class WorkoutApiTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls.client.close()
         cls.engine.dispose()
 
     def register(self, email):
