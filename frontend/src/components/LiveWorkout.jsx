@@ -25,7 +25,8 @@ function exerciseAngle(points, name) {
   return valid.length ? valid.reduce((sum,value)=>sum+value,0)/valid.length : 0;
   }
   const left=angle(points[11],points[13],points[15]), right=angle(points[12],points[14],points[16]);
-  return [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16])).sort((a,b)=>a-b)[0] || 0;
+  const valid = [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16]));
+  return valid.length ? valid.reduce((sum,value)=>sum+value,0)/valid.length : 0;
 }
 function fingers(hand) {
   const tip=[8,12,16,20], pip=[6,10,14,18];
