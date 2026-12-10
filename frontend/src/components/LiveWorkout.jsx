@@ -44,7 +44,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
   const phaseRef=useRef("up"), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
-  const repRef=useRef(0), repTotalsRef=useRef({}), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false), lastRepAt=useRef(0);
+  const repRef=useRef(0), repTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false), lastRepAt=useRef(0);
   const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
@@ -52,20 +52,29 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true);
 
   const say=useCallback((words)=>{ if(!voice || !("speechSynthesis" in window))return; window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(words)); },[voice]);
-  const stopCamera=useCallback(()=>{ cancelAnimationFrame(rafRef.current); if(streamRef.current)streamRef.current.getTracks().forEach(t=>t.stop()); streamRef.current=null; if(videoRef.current)videoRef.current.srcObject=null; setStatus("idle"); },[]);
+  const stopCamera=useCallback(()=>{ cancelAnimationFrame(rafRef.current); if(streamRef.current)streamRef.current.getTracks().forEach(t=>t.stop()); streamRef.current=null; if(videoRef.current)videoRef.current.srcObject=null; poseRef.current?.close(); poseRef.current=null; handRef.current?.close(); handRef.current=null; setStatus("idle"); },[]);
   const finish=useCallback(async()=>{
     if(!sessionRef.current || saving)return;
     setSaving(true);
+    pausedRef.current=true;
+    setPaused(true);
+    // Freeze one snapshot so retrying after a network error never adds the
+    // live counter twice. The API upserts by session + exercise name.
+    if(!finishSnapshotRef.current){
+      const totals={...repTotalsRef.current};
+      totals[exerciseRef.current]=(totals[exerciseRef.current]||0)+repRef.current;
+      finishSnapshotRef.current=totals;
+    }
     try {
-      repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;
-      for (const [exerciseName,totalReps] of Object.entries(repTotalsRef.current)) {
+      for (const [exerciseName,totalReps] of Object.entries(finishSnapshotRef.current)) {
         if(totalReps>0) await api.post(`/api/sessions/${sessionRef.current}/exercises`,{exercise_name:exerciseName,reps:totalReps});
       }
       await api.post(`/api/sessions/${sessionRef.current}/finish`);
-      const savedReps=Object.values(repTotalsRef.current).reduce((sum,value)=>sum+value,0);
-      setMessage(`Saved ${savedReps} total reps across ${Object.keys(repTotalsRef.current).length} exercise(s) to your workout history.`);
+      const savedReps=Object.values(finishSnapshotRef.current).reduce((sum,value)=>sum+value,0);
+      const savedExercises=Object.values(finishSnapshotRef.current).filter(value=>value>0).length;
+      setMessage(`Saved ${savedReps} total reps across ${savedExercises} exercise(s) to your workout history.`);
       say("Workout session saved.");
-      stopCamera(); sessionRef.current=null; setSessionId(null);
+      stopCamera(); sessionRef.current=null; setSessionId(null); finishSnapshotRef.current=null;
       await onCompleted?.();
     } catch(e) { setCameraError(e.response?.data?.detail || "Could not save this session. Check your connection and try again."); }
     finally { setSaving(false); }
@@ -75,6 +84,8 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     setCameraError(""); setMessage("Requesting camera permission…");
     try {
       repTotalsRef.current={};
+      finishSnapshotRef.current=null;
+      lastRepAt.current=0;
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
       sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);phaseRef.current="up";pausedRef.current=false;setPaused(false);
@@ -92,7 +103,13 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       say("Camera ready. Start when you are comfortable.");
       rafRef.current=requestAnimationFrame(loop);
     } catch(e) {
-      stopCamera();setStatus("error");
+      stopCamera();
+      const failedSessionId=sessionRef.current;
+      sessionRef.current=null; setSessionId(null); finishSnapshotRef.current=null;
+      if(failedSessionId){
+        try { await api.post(`/api/sessions/${failedSessionId}/finish`); } catch { /* keep the original camera error visible */ }
+      }
+      setStatus("error");
       setCameraError(e.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":e.name==="NotFoundError"?"No camera was found on this device.":`Could not start camera or load the vision models: ${e.message}`);
     }
   },[api,sessions,say,stopCamera]);
