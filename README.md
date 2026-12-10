@@ -30,6 +30,8 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 - Argon2 password hashing and JWT bearer authentication.
 - Start a workout session, record exercises/reps, finish a session, and list/view personal history.
 - Session endpoints enforce ownership: a member cannot read or modify another member's session.
+- Alembic-managed schema migrations; the API no longer creates or changes tables during application startup.
+- Automated API tests cover account creation, login, session persistence, and cross-account access isolation.
 
 ### API endpoints
 | Method | Endpoint | Purpose |
@@ -46,9 +48,6 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 
 Send the access token as `Authorization: Bearer <token>` for protected endpoints. Register/login request and response schemas are visible in the API docs.
 
-## Development status
-The authenticated backend, React dashboard, and browser-based MediaPipe workout studio are implemented. Rep counting remains experimental. Database migrations, automated API tests, a labelled vision dataset, and deployment hardening remain before production. Planned features are not considered implemented until their code and tests exist.
-
 ## Local setup
 1. Install Python 3.11+ and PostgreSQL.
 2. Create a PostgreSQL database for GymSense AI and a dedicated login role.
@@ -57,11 +56,14 @@ The authenticated backend, React dashboard, and browser-based MediaPipe workout 
    - Windows: `python -m venv .venv` then `.venv\\Scripts\\activate`
    - macOS/Linux: `python -m venv .venv` then `source .venv/bin/activate`
    - Run `pip install -r requirements.txt`
-5. Run `uvicorn app.main:app --reload`.
-6. Open http://127.0.0.1:8000/docs.
+5. Apply database migrations from `backend/`: `alembic upgrade head`.
+6. Start the API with `uvicorn app.main:app --reload`.
+7. Open http://127.0.0.1:8000/docs.
 
 The backend loads the root `.env` file regardless of whether Uvicorn is launched from the repository root or `backend/`. The API requires an explicitly configured PostgreSQL connection. It does not silently fall back to an in-memory or temporary database.
 
+## Backend tests
+From `backend/`, run `python -m unittest discover -s tests`. API tests use an isolated in-memory SQLite database and do not touch your PostgreSQL data.
 
 ## Frontend setup
 1. Install Node.js 20+.
