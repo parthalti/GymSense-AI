@@ -139,7 +139,7 @@ class WorkoutApiTests(unittest.TestCase):
         self.assertEqual(verified.status_code, 200)
         self.assertEqual(verified.json()["status"], "verified")
         self.assertEqual(
-            self.client.post("/api/auth/verify-email", json={"token": raw_token}).status_code,
+            self.client.post("/api/auth/verify-email", headers=self.csrf_headers(), json={"token": raw_token}).status_code,
             400,
         )
         self.assertEqual(
