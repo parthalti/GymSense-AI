@@ -33,7 +33,7 @@ async function refreshCsrf() {
 const cx = (...v) => v.filter(Boolean).join(" ");
 
 function App() {
-  const [token, setToken] = useState("cookie-session");
+  const [token, setToken] = useState("");
   const [sessionVersion, setSessionVersion] = useState(0);
   const [user, setUser] = useState(null);
   const [authMode, setAuthMode] = useState("login");
@@ -100,6 +100,8 @@ function App() {
       setResetToken(passwordToken);
       setAuthMode("reset");
       setAuthNotice("Choose a new password for your account.");
+    } else {
+      setToken("cookie-session");
     }
   }, []);
 
