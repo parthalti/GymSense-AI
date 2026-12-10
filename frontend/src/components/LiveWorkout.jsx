@@ -44,7 +44,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
   const phaseRef=useRef("up"), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
-  const repRef=useRef(0), repTotalsRef=useRef({}), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
+  const repRef=useRef(0), repTotalsRef=useRef({}), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false), lastRepAt=useRef(0);
   const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
@@ -134,7 +134,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         const a=exerciseAngle(pts,exerciseRef.current);
         if(a>0){setAngleValue(Math.round(a));const down=exerciseRef.current==="Squat"?a<112:exerciseRef.current==="Push-up"?a<100:a<65;const up=exerciseRef.current==="Squat"?a>155:exerciseRef.current==="Push-up"?a>155:a>145;
           if(down)phaseRef.current="down";
-          if(up&&phaseRef.current==="down"){phaseRef.current="up";repRef.current+=1;setReps(repRef.current);setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);if(repRef.current%5===0)say(`${repRef.current} repetitions.`);}
+          if(up&&phaseRef.current==="down"){phaseRef.current="up";if(now-lastRepAt.current>=450){lastRepAt.current=now;repRef.current+=1;setReps(repRef.current);setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);if(repRef.current%5===0)say(`${repRef.current} repetitions.`);}}
         }
       }
     }
