@@ -1,11 +1,13 @@
 import unittest
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
+from app.models import User
+from app.security import create_access_token
 from app.main import app
 
 
@@ -41,15 +43,25 @@ class WorkoutApiTests(unittest.TestCase):
         cls.client.close()
         cls.engine.dispose()
 
+    def csrf_headers(self):
+        token = self.client.get("/api/auth/csrf").json()["csrf_token"]
+        return {"X-CSRF-Token": token}
+
     def register(self, email):
         return self.client.post(
             "/api/auth/register",
+            headers=self.csrf_headers(),
             json={
                 "full_name": "Test Member",
                 "email": email,
                 "password": "a-long-test-password-123",
             },
         )
+
+    def token_for(self, email):
+        with self.TestSession() as db:
+            user = db.scalar(select(User).where(User.email == email))
+            return create_access_token(str(user.id))
 
     def auth_headers(self, token):
         return {"Authorization": f"Bearer {token}"}
@@ -68,18 +80,29 @@ class WorkoutApiTests(unittest.TestCase):
     def test_register_login_and_current_member(self):
         registered = self.register("member@example.com")
         self.assertEqual(registered.status_code, 201)
-        token = registered.json()["access_token"]
+        self.assertNotIn("access_token", registered.json())
+        self.assertIn("httponly", registered.headers["set-cookie"].lower())
 
-        current = self.client.get("/api/auth/me", headers=self.auth_headers(token))
+        current = self.client.get("/api/auth/me")
         self.assertEqual(current.status_code, 200)
         self.assertEqual(current.json()["email"], "member@example.com")
 
         login = self.client.post(
             "/api/auth/login",
+            headers=self.csrf_headers(),
             json={"email": "MEMBER@example.com", "password": "a-long-test-password-123"},
         )
         self.assertEqual(login.status_code, 200)
         self.assertEqual(login.json()["user"]["email"], "member@example.com")
+        self.assertNotIn("access_token", login.json())
+
+    def test_cookie_authenticated_mutation_requires_csrf_header(self):
+        registered = self.register("csrf@example.com")
+        self.assertEqual(registered.status_code, 201)
+        denied = self.client.post("/api/sessions")
+        self.assertEqual(denied.status_code, 403)
+        allowed = self.client.post("/api/sessions", headers=self.csrf_headers())
+        self.assertEqual(allowed.status_code, 201)
 
     def test_duplicate_registration_is_rejected(self):
         self.assertEqual(self.register("duplicate@example.com").status_code, 201)
@@ -87,8 +110,10 @@ class WorkoutApiTests(unittest.TestCase):
         self.assertEqual(duplicate.status_code, 409)
 
     def test_workout_history_persists_and_is_private_between_members(self):
-        member_a = self.register("a@example.com").json()["access_token"]
-        member_b = self.register("b@example.com").json()["access_token"]
+        self.assertEqual(self.register("a@example.com").status_code, 201)
+        self.assertEqual(self.register("b@example.com").status_code, 201)
+        member_a = self.token_for("a@example.com")
+        member_b = self.token_for("b@example.com")
         headers_a = self.auth_headers(member_a)
         headers_b = self.auth_headers(member_b)
 
@@ -150,7 +175,8 @@ class WorkoutApiTests(unittest.TestCase):
         )
 
     def test_finished_session_rejects_additional_exercises(self):
-        token = self.register("finished@example.com").json()["access_token"]
+        self.assertEqual(self.register("finished@example.com").status_code, 201)
+        token = self.token_for("finished@example.com")
         headers = self.auth_headers(token)
         session_id = self.client.post("/api/sessions", headers=headers).json()["id"]
         self.client.post(f"/api/sessions/{session_id}/finish", headers=headers)
