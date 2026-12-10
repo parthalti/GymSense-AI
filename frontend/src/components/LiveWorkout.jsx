@@ -43,7 +43,7 @@ function fingers(hand) {
 export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
-  const phaseRef=useRef("up"), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
+  const phaseRef=useRef("up"), phaseCandidateRef=useRef(""), phaseCandidateSinceRef=useRef(0), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
   const repRef=useRef(0), repTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false), lastRepAt=useRef(0);
   const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
@@ -138,7 +138,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       lastRepAt.current=0;
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
-      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);phaseRef.current="up";pausedRef.current=false;setPaused(false);
+      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);phaseRef.current="up";phaseCandidateRef.current="";phaseCandidateSinceRef.current=0;pausedRef.current=false;setPaused(false);
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
       streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
       setStatus("loading");setMessage("Loading on-device pose and hand models…");
@@ -181,7 +181,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     gestureCooldown.current=now;lastGesture.current="";setGestureCandidate("");setGestureProgress(1);
     if(name==="palm"){pausedRef.current=true;setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
     if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
-    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
+    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";phaseCandidateRef.current="";phaseCandidateSinceRef.current=0;setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
     if(name==="fist"){setGesture("Fist · saving session");setMessage("Stop gesture detected. Saving your workout.");say("Saving workout.");void finish();}
   },[say,finish]);
 
@@ -202,9 +202,35 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         const a=exerciseAngle(pts,exerciseRef.current);
         sampleAngle=a;
         sampleVisible=a>0;
-        if(a>0){setAngleValue(Math.round(a));const down=exerciseRef.current==="Squat"?a<112:exerciseRef.current==="Push-up"?a<100:a<65;const up=exerciseRef.current==="Squat"?a>155:exerciseRef.current==="Push-up"?a>155:a>145;
-          if(down)phaseRef.current="down";
-          if(up&&phaseRef.current==="down"){phaseRef.current="up";if(now-lastRepAt.current>=450){lastRepAt.current=now;repRef.current+=1;setReps(repRef.current);setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);if(repRef.current%5===0)say(`${repRef.current} repetitions.`);}}
+        if(a>0){
+          setAngleValue(Math.round(a));
+          const down=exerciseRef.current==="Squat"?a<112:exerciseRef.current==="Push-up"?a<100:a<65;
+          const up=exerciseRef.current==="Squat"?a>155:exerciseRef.current==="Push-up"?a>155:a>145;
+          const target=down?"down":up?"up":"";
+          if(!target){
+            phaseCandidateRef.current="";
+            phaseCandidateSinceRef.current=0;
+          } else {
+            if(phaseCandidateRef.current!==target){
+              phaseCandidateRef.current=target;
+              phaseCandidateSinceRef.current=now;
+            } else if(now-phaseCandidateSinceRef.current>=160){
+              if(target==="down"&&phaseRef.current==="up")phaseRef.current="down";
+              if(target==="up"&&phaseRef.current==="down"){
+                phaseRef.current="up";
+                if(now-lastRepAt.current>=450){
+                  lastRepAt.current=now;
+                  repRef.current+=1;
+                  setReps(repRef.current);
+                  setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);
+                  if(repRef.current%5===0)say(`${repRef.current} repetitions.`);
+                }
+              }
+            }
+          }
+        } else {
+          phaseCandidateRef.current="";
+          phaseCandidateSinceRef.current=0;
         }
       }
     }
