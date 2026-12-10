@@ -94,9 +94,10 @@ def delete_account(
         raise HTTPException(status_code=401, detail="Password confirmation failed.")
     db.delete(current_user)
     db.commit()
-    response.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="none" if settings.cookie_secure else "lax")
-    response.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="none" if settings.cookie_secure else "lax")
-    return response
+    result = Response(status_code=status.HTTP_204_NO_CONTENT)
+    result.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="none" if settings.cookie_secure else "lax")
+    result.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="none" if settings.cookie_secure else "lax")
+    return result
 
 
 @router.get("/me", response_model=UserResponse)
