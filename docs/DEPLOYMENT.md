@@ -10,7 +10,7 @@ This guide prepares the current application for a free-tier preview deployment. 
 | API | Render Free Web Service (Docker) | Runs the existing FastAPI container | Sleeps after 15 minutes without inbound traffic; first request after sleep can take about a minute. Free compute is explicitly not intended for production. |
 | PostgreSQL | Neon Free | Managed PostgreSQL; current free allowance is 1 GB storage and 100 CU-hours per project/month | Compute allowance is finite; monitor usage and export data separately. |
 
-The repository includes `render.yaml` for the two Render services. Create the Neon database separately, then supply its connection string to the Render Blueprint when prompted. Choose the nearest available Singapore region for both API and database if offered.
+The repository includes `render.yaml` for the two Render services. Create the Neon database separately, then supply its standard `postgresql://` connection string to the Render Blueprint when prompted. The API normalizes standard provider URLs to the installed psycopg 3 driver. Choose the nearest available Singapore region for both API and database if offered.
 
 Do **not** use Render's free Postgres for this project: its free databases expire after 30 days and do not provide backups. Neon is the database in this setup. Do not treat a free-tier preview as suitable for important personal records or public users.
 
