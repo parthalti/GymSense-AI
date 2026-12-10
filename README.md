@@ -22,7 +22,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 ## Architecture
 - frontend/: React + Vite web application.
 - backend/: FastAPI, authentication, session management, and persistence.
-- vision/: OpenCV and MediaPipe pose/hand processing.
+- vision/: evaluation tools and documentation for the browser-based MediaPipe pipeline.
 - PostgreSQL: persistent multi-user database.
 
 ## Backend currently implemented
@@ -47,7 +47,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 Send the access token as `Authorization: Bearer <token>` for protected endpoints. Register/login request and response schemas are visible in the API docs.
 
 ## Development status
-The initial persistent backend foundation is in place. Computer-vision features, frontend screens, database migrations, and deployment will be added in staged, tested milestones. Planned features are not considered implemented until their code and tests exist.
+The authenticated backend, React dashboard, and browser-based MediaPipe workout studio are implemented. Rep counting remains experimental. Database migrations, automated API tests, a labelled vision dataset, and deployment hardening remain before production. Planned features are not considered implemented until their code and tests exist.
 
 ## Local setup
 1. Install Python 3.11+ and PostgreSQL.
@@ -70,7 +70,7 @@ The backend loads the root `.env` file regardless of whether Uvicorn is launched
 4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`).
 5. Run `npm run dev` and open http://localhost:5173.
 
-The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses MediaPipe Pose and Hand Landmarker in the browser for local pose landmarks, angle-based rep estimates for squats, push-ups, and bicep curls, and debounced hand-gesture controls. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
+The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses pre-trained MediaPipe Pose and Hand Landmarker models in the browser for local pose landmarks, angle-based rep estimates for squats, push-ups, and bicep curls, and debounced hand-gesture controls. These MediaPipe models are not fine-tuned on GymSense data. Rep estimates remain experimental and require evaluation against manually labelled examples. See [vision/README.md](vision/README.md) for the evaluation and future training workflow. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
 
 ## Privacy and access control
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
