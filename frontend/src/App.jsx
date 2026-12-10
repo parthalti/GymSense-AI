@@ -69,6 +69,7 @@ function App() {
       await refreshCsrf();
       await client.post(path, payload);
       setToken("cookie-session");
+      await loadDashboard();
     } catch (e) {
       setError(e.response?.data?.detail?.[0]?.msg || e.response?.data?.detail || "Authentication failed. Please check your details.");
     } finally { setBusy(false); }
