@@ -12,6 +12,12 @@ const API = import.meta.env.VITE_API_URL || "";
 let csrfToken = "";
 let csrfPromise = null;
 const client = axios.create({ baseURL: API, withCredentials: true });
+client.interceptors.request.use(config => {
+  if (["post", "put", "patch", "delete"].includes((config.method || "get").toLowerCase()) && csrfToken) {
+    config.headers["X-CSRF-Token"] = csrfToken;
+  }
+  return config;
+});
 
 async function refreshCsrf() {
   if (!csrfPromise) {
@@ -76,20 +82,21 @@ function App() {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const verificationToken = url.searchParams.get("verify");
-    const passwordToken = url.searchParams.get("reset");
+    const hashParams = new URLSearchParams(url.hash.slice(1));
+    const verificationToken = hashParams.get("verify");
+    const passwordToken = hashParams.get("reset");
     if (verificationToken) {
-      url.searchParams.delete("verify");
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-      client.post("/api/auth/verify-email", { token: verificationToken })
+      url.hash = "";
+      window.history.replaceState({}, "", url.pathname + url.search);
+      refreshCsrf().then(() => client.post("/api/auth/verify-email", { token: verificationToken }))
         .then(() => {
           setAuthMode("login");
           setAuthNotice("Email verified. You can now sign in.");
         })
         .catch(e => setError(e.response?.data?.detail || "This verification link is invalid or expired."));
     } else if (passwordToken) {
-      url.searchParams.delete("reset");
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      url.hash = "";
+      window.history.replaceState({}, "", url.pathname + url.search);
       setResetToken(passwordToken);
       setAuthMode("reset");
       setAuthNotice("Choose a new password for your account.");
@@ -111,13 +118,18 @@ function App() {
         setSessionVersion(version => version + 1);
       }
     } catch (e) {
-      setError(e.response?.data?.detail?.[0]?.msg || e.response?.data?.detail || "Authentication failed. Please check your details.");
+      const detail = e.response?.data?.detail?.[0]?.msg || e.response?.data?.detail || "Authentication failed. Please check your details.";
+      if (authMode === "register" && e.response?.status === 503) {
+        setAuthMode("verify");
+        setAuthNotice(detail);
+      } else setError(detail);
     } finally { setBusy(false); }
   }
 
   async function requestPasswordReset(e) {
     e.preventDefault(); setBusy(true); setError(""); setAuthNotice("");
     try {
+      await refreshCsrf();
       await client.post("/api/auth/forgot-password", { email: auth.email });
       setAuthMode("login");
       setAuthNotice("If an account exists for that email, a password reset link will arrive shortly.");
@@ -129,6 +141,7 @@ function App() {
   async function resendVerification() {
     setBusy(true); setError(""); setAuthNotice("");
     try {
+      await refreshCsrf();
       await client.post("/api/auth/resend-verification", { email: auth.email });
       setAuthNotice("If the account needs verification, a fresh link will be sent.");
     } catch {
@@ -139,6 +152,7 @@ function App() {
   async function submitPasswordReset(e) {
     e.preventDefault(); setBusy(true); setError(""); setAuthNotice("");
     try {
+      await refreshCsrf();
       await client.post("/api/auth/reset-password", { token: resetToken, password: auth.password });
       setResetToken("");
       setAuth(values => ({ ...values, password: "" }));
