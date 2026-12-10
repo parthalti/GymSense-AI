@@ -1,14 +1,18 @@
 # GymSense AI — Production Deployment Guide
 
-This guide prepares the current application for a first hosted deployment. It does not assume a specific hosting provider and does not contain production credentials.
+This guide prepares the current application for a free-tier preview deployment. The checked-in `render.yaml` defines a Render static frontend and Docker API; Neon supplies PostgreSQL. This setup is for portfolio demos and controlled testing, not a reliable public production service. It contains no production credentials.
 
-## Deployment shape
+## Recommended free-tier stack
 
-Deploy the three services separately:
+| Layer | Provider | Free-tier fit | Important limitation |
+|---|---|---|---|
+| Frontend | Render Static Site | Free static hosting, Git-based deploys, managed HTTPS | Bandwidth and build-pipeline usage limits apply. |
+| API | Render Free Web Service (Docker) | Runs the existing FastAPI container | Sleeps after 15 minutes without inbound traffic; first request after sleep can take about a minute. Free compute is explicitly not intended for production. |
+| PostgreSQL | Neon Free | Managed PostgreSQL; current free allowance is 1 GB storage and 100 CU-hours per project/month | Compute allowance is finite; monitor usage and export data separately. |
 
-1. **Frontend:** build the `frontend/` Vite app and host the generated `frontend/dist/` directory on a static host with HTTPS.
-2. **API:** build the repository-root Docker context using `backend/Dockerfile`. The container listens on the platform-provided `PORT` (or 8000 locally).
-3. **Database:** use a managed PostgreSQL instance with automated backups and TLS connections.
+The repository includes `render.yaml` for the two Render services. Create the Neon database separately, then supply its connection string to the Render Blueprint when prompted. Choose the nearest available Singapore region for both API and database if offered.
+
+Do **not** use Render's free Postgres for this project: its free databases expire after 30 days and do not provide backups. Neon is the database in this setup. Do not treat a free-tier preview as suitable for important personal records or public users.
 
 The browser must reach the API over HTTPS. Camera access through `getUserMedia` requires a secure context (HTTPS, or localhost during development).
 
@@ -60,18 +64,17 @@ Vite variables prefixed with `VITE_` are public and embedded in browser assets. 
 
 The current app is a single-page application. Configure the static host to serve `index.html` for application routes if client-side routes are introduced.
 
-## Database release procedure
+## Free-tier setup sequence
 
-1. Provision a managed PostgreSQL database and a dedicated least-privilege application role.
-2. Configure the API's `DATABASE_URL` using the provider's connection string and TLS guidance.
-3. Take a backup / confirm point-in-time recovery before the first production migration.
-4. Run migrations as a release step from the backend image, with the same database environment:
-   `alembic upgrade head` (working directory: `/app/backend` in the container).
-5. Deploy the API only after migrations succeed.
-6. Verify `GET /api/health`, then verify registration, login, profile loading and a test workout using a separate test account.
-7. Confirm that one account cannot read another account's session before inviting real users.
+1. Create a Neon account and a new PostgreSQL project. Select the closest available region to Render Singapore if offered.
+2. Copy the Neon connection string. Change its scheme from `postgresql://` to `postgresql+psycopg://` so it uses the psycopg v3 driver already installed by this repository. Preserve the host, credentials, database name, and `sslmode` query parameter. Never paste the connection string into chat or commit it.
+3. In Render, create a new Blueprint from this GitHub repository and select the `render.yaml` file. Review the two services before applying.
+4. When prompted for `DATABASE_URL`, enter the adjusted Neon connection string. Render generates `JWT_SECRET_KEY` automatically. The frontend's `VITE_API_URL` is set to the API service URL declared in the Blueprint.
+5. Confirm the frontend service URL matches the `CORS_ORIGINS` value on the API. If Render assigns a different URL, update `CORS_ORIGINS` in the API environment to the exact frontend origin, including `https://` and no trailing slash.
+6. Deploy the Blueprint. The API's free-tier start command runs `alembic upgrade head` before starting Uvicorn. This is intentionally a single-instance preview setup; do not scale it to multiple replicas.
+7. Verify `GET /api/health`, then verify registration, login, profile loading and a test workout using a separate test account. Confirm account isolation before any wider testing.
 
-Do not run schema migrations concurrently from every application replica. Use one release/pre-deploy migration job.
+The Render free tier does not provide the paid pre-deploy migration command, so the Blueprint runs the idempotent Alembic upgrade at API startup. If moving to a multi-instance or paid production deployment, switch migrations to a single pre-deploy/release job and do not run them concurrently from every replica.
 
 ## HTTPS, camera and browser checks
 
@@ -104,6 +107,24 @@ Do not run schema migrations concurrently from every application replica. Use on
 - Public launch requires a privacy notice and clear handling of member account/workout records.
 - Keep the research CSV export optional and adult-consent restricted; do not collect data from minors.
 
-## First deployment decision
+## Free-tier limitations and launch boundary
 
-Choose a static frontend host, a Docker-capable API host and a managed PostgreSQL provider. Compare their free-tier limits, region, persistent database storage, backup support, outbound networking, TLS and sleep/cold-start behavior before committing to a provider. Do not paste credentials into chat or GitHub issues.
+- Render Free web services spin down after 15 minutes idle and take about a minute to start again. The first login/API request may appear delayed.
+- Render Free web services have ephemeral local filesystems and can restart at any time. Store durable app records only in PostgreSQL, never in container files.
+- Render Free compute is intended for hobby/testing use, not production. Keep this deployment to a controlled demo with test accounts and non-sensitive test data.
+- Neon Free currently includes 1 GB of storage and 100 CU-hours per project/month. Monitor usage and keep a separate export of any data you need to retain.
+- Free-tier limits and terms can change. Check provider dashboards before deployment and monitor usage; do not add a payment method or upgrade plan without reviewing the cost.
+- Before inviting the public, add and review a privacy notice, support contact, retention/deletion process, abuse controls and stronger operational monitoring. The current app does not document all of these as implemented.
+
+## Pre-launch checklist
+
+- [ ] `render.yaml` has been reviewed before applying.
+- [ ] Neon connection string is stored only in Render's secret environment settings.
+- [ ] Render `CORS_ORIGINS` exactly matches the frontend HTTPS origin.
+- [ ] Frontend `VITE_API_URL` points to the API HTTPS origin.
+- [ ] API health endpoint responds after cold start.
+- [ ] Registration, login, profile and workout history work with test accounts.
+- [ ] Cross-account access isolation is verified.
+- [ ] Camera permission and MediaPipe model loading work on the deployed HTTPS site.
+- [ ] No real sensitive personal data is entered into this free-tier demo.
+- [ ] CI passes for the exact deployed commit.
