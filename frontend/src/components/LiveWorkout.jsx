@@ -40,11 +40,11 @@ function fingers(hand) {
 export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
-  const phaseRef=useRef("up"), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0);
+  const phaseRef=useRef("up"), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
   const repRef=useRef(0), repTotalsRef=useRef({}), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
   const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
-  const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None");
+  const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
   const [angleValue,setAngleValue]=useState(0), [sessionId,setSessionId]=useState(null);
   const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true);
 
@@ -95,15 +95,25 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   },[api,sessions,say,stopCamera]);
 
   const handleGesture=useCallback((name,now)=>{
-    if(!name){lastGesture.current="";gestureSince.current=0;return;}
-    if(name!==lastGesture.current){lastGesture.current=name;gestureSince.current=now;return;}
-    if(now-gestureSince.current<1100 || now-gestureCooldown.current<1800)return;
-    gestureCooldown.current=now;lastGesture.current="";
+    if(!name){
+      lastGesture.current="";gestureSince.current=0;
+      if(gestureCandidate){setGestureCandidate("");setGestureProgress(0);}
+      return;
+    }
+    if(name!==lastGesture.current){
+      lastGesture.current=name;gestureSince.current=now;
+      setGestureCandidate(name);setGestureProgress(0);
+      return;
+    }
+    const progress=Math.min(1,(now-gestureSince.current)/1100);
+    if(now-gestureUiAt.current>90){gestureUiAt.current=now;setGestureProgress(progress);}
+    if(progress<1 || now-gestureCooldown.current<1800)return;
+    gestureCooldown.current=now;lastGesture.current="";setGestureCandidate("");setGestureProgress(1);
     if(name==="palm"){pausedRef.current=true;setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
     if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
     if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
     if(name==="fist"){setGesture("Fist · saving session");setMessage("Stop gesture detected. Saving your workout.");say("Saving workout.");void finish();}
-  },[say,finish]);
+  },[say,finish,gestureCandidate]);
 
   const loop=useCallback(()=>{
     const video=videoRef.current,canvas=canvasRef.current;
@@ -142,6 +152,8 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         <canvas ref={canvasRef} className="vision-canvas"/>
         {status!=="running"&&<div className="vision-overlay"><div className="vision-overlay-icon">{status==="loading"?<LoaderCircle className="spin" size={30}/>:<Camera size={31}/>}</div><b>{status==="loading"?"Preparing AI models":status==="error"?"Camera unavailable":"Your private workout space"}</b><span>{status==="loading"?"Loading pose and hand tracking locally in this browser.":status==="error"?"Resolve the camera issue below and try again.":"Your camera stays on this device. No video is uploaded."}</span></div>}
         <div className="vision-live-tag"><i/>{status==="running"?"LIVE ANALYSIS":"CAMERA OFF"}</div>
+        {status==="running"&&gestureCandidate&&<div className="gesture-detect-hud"><div className="gesture-detect-icon">{({palm:"✋",thumb:"👍",victory:"✌️",fist:"✊"})[gestureCandidate]}</div><div className="gesture-detect-copy"><b>{({palm:"PAUSE",thumb:"RESUME",victory:"NEXT EXERCISE",fist:"STOP & SAVE"})[gestureCandidate]}</b><span>Hold steady to confirm</span><div className="gesture-progress"><i style={{width:`${gestureProgress*100}%`}}/></div></div><span className="gesture-detect-percent">{Math.round(gestureProgress*100)}%</span></div>}
+        {status==="running"&&<div className="vision-rep-badge"><span>REPS</span><b>{reps}</b></div>}
         {status==="running"&&<div className="vision-rep-badge"><span>REPS</span><b>{reps}</b></div>}
       </div>
       <div className="vision-stage-footer"><div><b>{status==="running"?"Movement tracking active":"Live movement analysis"}</b><span>{message}</span></div><span className="privacy-mini"><ShieldCheck size={14}/> On-device</span></div>
