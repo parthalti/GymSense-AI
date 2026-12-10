@@ -27,7 +27,9 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 - PostgreSQL: persistent multi-user database.
 
 ## Backend currently implemented
-- Member registration, login, and authenticated member profile.
+- Member registration with mandatory email verification, login, password recovery, and authenticated member profile.
+- Resend transactional email through its HTTPS API; one-time verification and reset tokens are stored only as SHA-256 hashes, expire after 30 minutes, and are single-use.
+- Password reset increments the account authentication version, revoking existing sessions.
 - Argon2 password hashing, short-lived HttpOnly browser session cookies, CSRF and Origin checks, and JWT validation. Registration and login are rate-limited per IP for preview use.
 - Start a workout session, record exercises/reps, finish a session, and list/view personal history.
 - Session endpoints enforce ownership: a member cannot read or modify another member's session.
@@ -40,7 +42,11 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 | GET | /api/health | API liveness |
 | GET | /api/health/ready | API and PostgreSQL readiness |
 | POST | /api/auth/register | Create a member account |
-| POST | /api/auth/login | Authenticate a member |
+| POST | /api/auth/login | Authenticate a verified member |
+| POST | /api/auth/verify-email | Verify a one-time email token |
+| POST | /api/auth/resend-verification | Resend a verification email |
+| POST | /api/auth/forgot-password | Request a password reset email |
+| POST | /api/auth/reset-password | Apply a one-time password reset token |
 | GET | /api/auth/csrf | Issue a CSRF token for browser requests |
 | POST | /api/auth/logout | End the current browser session |
 | GET | /api/auth/me | Current authenticated member |
@@ -51,7 +57,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 | POST | /api/sessions/{session_id}/exercises | Save exercise name and rep count |
 | POST | /api/sessions/{session_id}/finish | Finish and persist session duration |
 
-Browser authentication uses an HttpOnly cookie. Fetch `/api/auth/csrf` before login or registration, then send the returned token in `X-CSRF-Token` for state-changing cookie-authenticated requests. Register/login do not expose the session token to JavaScript.
+Browser authentication uses an HttpOnly cookie. Fetch `/api/auth/csrf` before state-changing browser requests and send the returned token in `X-CSRF-Token`. Registration sends a verification email and does not create a signed-in session until the address is verified. Login does not expose the session token to JavaScript.
 
 ## Local setup
 1. Install Python 3.11+ and PostgreSQL.
@@ -71,10 +77,10 @@ The backend loads the root `.env` file regardless of whether Uvicorn is launched
 From `backend/`, run `python -m unittest discover -s tests`. API tests use an isolated in-memory SQLite database and do not touch your PostgreSQL data.
 
 ## Frontend setup
-1. Install Node.js 20+.
+1. Install Node.js 22+
 2. Open a terminal in `frontend/`.
 3. Run `npm ci` to install the exact locked dependency versions.
-4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`).
+4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`). For local email-flow testing, configure Resend credentials and a sender address for a verified domain; never commit `.env`.
 5. Run `npm run dev` and open http://localhost:5173.
 
 The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses pre-trained MediaPipe Pose and Hand Landmarker models in the browser for local pose landmarks, angle-based rep estimates for squats, push-ups, and bicep curls, and debounced hand-gesture controls. These MediaPipe models are not fine-tuned on GymSense data. Rep estimates remain experimental and require evaluation against manually labelled examples. An optional, disabled-by-default research export lets consenting adults (18+) create an anonymous, local-only CSV of joint-angle samples and manually marked rep events; it records no video and uploads nothing. See [vision/README.md](vision/README.md) for consent, privacy, evaluation, and future training guidance. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
