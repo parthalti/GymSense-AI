@@ -38,6 +38,15 @@ The evaluator reports precision, recall, and F1 by exercise, matching predicted 
 
 A model change should be accepted only if it improves held-out results for each exercise without creating a material regression in another exercise. Report sample size and per-exercise metrics; do not claim a universal accuracy percentage from a small sample.
 
+
+Before running the event evaluator, validate the export:
+
+```bash
+python vision/evaluation/validate_dataset.py path/to/gymsense-anonymous-angle-labels.csv
+```
+
+The validator checks the required schema, supported exercise names, finite timestamps, angle bounds, binary visibility/rep labels, and duplicate session/exercise/timestamp samples. It reports per-exercise sample counts, visibility, label balance, and session counts. A file can be structurally valid yet still be too small for a meaningful evaluation: the report distinguishes basic baseline-evaluation readiness from a basic session-held-out check (at least two distinct sessions for each included exercise). Two sessions are only a minimum sanity check, not evidence of broad generalization. Keep the CSV local/private; do not commit participant data.
+
 ## When actual model training is justified
 
 Only after enough reviewed, diverse, consented landmark sequences exist should we train a small temporal exercise/phase classifier. Split by participant, compare against the current threshold baseline, and keep the test participants fully unseen. The current app has no labelled dataset, so training now would produce an unvalidated model and misleading accuracy claims.
