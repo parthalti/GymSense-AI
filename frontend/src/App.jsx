@@ -9,7 +9,13 @@ import {
 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-let csrfToken = "";\nconst client = axios.create({ baseURL: API, withCredentials: true });\n\nasync function refreshCsrf() {\n  const { data } = await client.get("/api/auth/csrf");\n  csrfToken = data.csrf_token;\n}
+let csrfToken = "";
+const client = axios.create({ baseURL: API, withCredentials: true });
+
+async function refreshCsrf() {
+  const { data } = await client.get("/api/auth/csrf");
+  csrfToken = data.csrf_token;
+}
 const cx = (...v) => v.filter(Boolean).join(" ");
 
 function App() {
