@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FilesetResolver, PoseLandmarker, HandLandmarker, DrawingUtils } from "@mediapipe/tasks-vision";
 import { Activity, Camera, CameraOff, Check, CircleStop, Hand, LoaderCircle, Pause, Play, RefreshCw, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
+import { advanceRepCounter, createRepCounterState } from "../utils/repCounter.js";
 
 const VISION_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
@@ -43,8 +44,8 @@ function fingers(hand) {
 export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
-  const phaseRef=useRef("up"), phaseCandidateRef=useRef(""), phaseCandidateSinceRef=useRef(0), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
-  const repRef=useRef(0), repTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false), lastRepAt=useRef(0);
+  const repCounterRef=useRef(createRepCounterState()), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
+  const repRef=useRef(0), repTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
   const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
@@ -135,10 +136,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     try {
       repTotalsRef.current={};
       finishSnapshotRef.current=null;
-      lastRepAt.current=0;
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
-      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);phaseRef.current="up";phaseCandidateRef.current="";phaseCandidateSinceRef.current=0;pausedRef.current=false;setPaused(false);
+      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();pausedRef.current=false;setPaused(false);
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
       streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
       setStatus("loading");setMessage("Loading on-device pose and hand models…");
@@ -179,9 +179,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(now-gestureUiAt.current>90){gestureUiAt.current=now;setGestureProgress(progress);}
     if(progress<1 || now-gestureCooldown.current<1800)return;
     gestureCooldown.current=now;lastGesture.current="";setGestureCandidate("");setGestureProgress(1);
-    if(name==="palm"){pausedRef.current=true;phaseRef.current="up";phaseCandidateRef.current="";phaseCandidateSinceRef.current=0;setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
+    if(name==="palm"){pausedRef.current=true;repCounterRef.current=createRepCounterState();setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
     if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
-    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";phaseCandidateRef.current="";phaseCandidateSinceRef.current=0;setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
+    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
     if(name==="fist"){setGesture("Fist · saving session");setMessage("Stop gesture detected. Saving your workout.");say("Saving workout.");void finish();}
   },[say,finish]);
 
@@ -202,47 +202,22 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         const a=exerciseAngle(pts,exerciseRef.current);
         sampleAngle=a;
         sampleVisible=a>0;
-        if(a>0){
-          setAngleValue(Math.round(a));
-          const down=exerciseRef.current==="Squat"?a<112:exerciseRef.current==="Push-up"?a<100:a<65;
-          const up=exerciseRef.current==="Squat"?a>155:exerciseRef.current==="Push-up"?a>155:a>145;
-          const target=down?"down":up?"up":"";
-          if(!target){
-            phaseCandidateRef.current="";
-            phaseCandidateSinceRef.current=0;
-          } else {
-            if(phaseCandidateRef.current!==target){
-              phaseCandidateRef.current=target;
-              phaseCandidateSinceRef.current=now;
-            } else if(now-phaseCandidateSinceRef.current>=160){
-              if(target==="down"&&phaseRef.current==="up")phaseRef.current="down";
-              if(target==="up"&&phaseRef.current==="down"){
-                phaseRef.current="up";
-                if(now-lastRepAt.current>=450){
-                  lastRepAt.current=now;
-                  repRef.current+=1;
-                  setReps(repRef.current);
-                  setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);
-                  if(repRef.current%5===0)say(`${repRef.current} repetitions.`);
-                }
-              }
-            }
-          }
-        } else {
-          phaseCandidateRef.current="";
-          phaseCandidateSinceRef.current=0;
+        if(a>0)setAngleValue(Math.round(a));
+        const thresholds=exerciseRef.current==="Squat"?{down:112,up:155}:exerciseRef.current==="Push-up"?{down:100,up:155}:{down:65,up:145};
+        const result=advanceRepCounter(repCounterRef.current,a,now,thresholds,a>0);
+        repCounterRef.current=result.state;
+        if(result.counted){
+          repRef.current+=1;
+          setReps(repRef.current);
+          setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);
+          if(repRef.current%5===0)say(`${repRef.current} repetitions.`);
         }
       } else {
-        phaseRef.current="up";
-        phaseCandidateRef.current="";
-        phaseCandidateSinceRef.current=0;
+        repCounterRef.current=advanceRepCounter(repCounterRef.current,0,now,{},false).state;
       }
     } else {
-      // Never complete a repetition across a tracking dropout. Require a
-      // fresh, fully observed down-to-up cycle after visibility returns.
-      phaseRef.current="up";
-      phaseCandidateRef.current="";
-      phaseCandidateSinceRef.current=0;
+      // Require a fresh, fully observed movement cycle after tracking loss.
+      repCounterRef.current=advanceRepCounter(repCounterRef.current,0,now,{},false).state;
     }
     if(researchActiveRef.current && !pausedRef.current && now-researchLastSampleAtRef.current>=250){
       researchLastSampleAtRef.current=now;
@@ -284,7 +259,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       <label className="field-label">EXERCISE</label>
       <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;}}>{EXERCISES.map(x=><option key={x}>{x}</option>)}</select>
       <div className="vision-metrics"><div><span>REPETITIONS</span><b>{reps}</b></div><div><span>JOINT ANGLE</span><b>{angleValue?angleValue+"°":"—"}</b></div></div>
-      <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":phaseRef.current==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
+      <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":repCounterRef.current.phase==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
       <div className="gesture-card"><div className="gesture-card-title"><Hand size={16}/> HAND GESTURES</div><div className="gesture-grid"><span>✋ Open palm <b>Pause</b></span><span>👍 Thumbs up <b>Resume</b></span><span>✌️ Victory <b>Next exercise</b></span><span>✊ Fist <b>Stop cue</b></span></div><small>Hold a gesture steadily; commands are debounced to reduce accidental triggers.</small><small className="gesture-current">Detected: {gesture}</small></div>
       <div className="research-capture-card">
         <div className="gesture-card-title"><ShieldCheck size={16}/> OPTIONAL RESEARCH EXPORT</div>
