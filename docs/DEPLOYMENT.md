@@ -1,16 +1,15 @@
 # GymSense AI — Controlled Preview Deployment Guide
 
-This guide prepares the current application for a free-tier preview deployment. The checked-in `render.yaml` defines a Render static frontend and Docker API; Neon supplies PostgreSQL. This setup is for portfolio demos and controlled testing, not a reliable public production service. It contains no production credentials.
+This guide prepares the current application for a free-tier preview deployment. The checked-in `render.yaml` defines one Docker web service that serves both the React frontend and FastAPI on the same origin; Neon supplies PostgreSQL. This setup is for portfolio demos and controlled testing, not a reliable public production service. It contains no production credentials.
 
 ## Recommended free-tier stack
 
 | Layer | Provider | Free-tier fit | Important limitation |
 |---|---|---|---|
-| Frontend | Render Static Site | Free static hosting, Git-based deploys, managed HTTPS | Bandwidth and build-pipeline usage limits apply. |
-| API | Render Free Web Service (Docker) | Runs the existing FastAPI container | Sleeps after 15 minutes without inbound traffic; first request after sleep can take about a minute. Free compute is explicitly not intended for production. |
+| Frontend + API | One Render Free Web Service (Docker) | One same-origin container serves React assets and FastAPI routes | Sleeps after 15 minutes without inbound traffic; first request after sleep can take about a minute. Free compute is explicitly not intended for production. |
 | PostgreSQL | Neon Free | Managed PostgreSQL; current free allowance is 1 GB storage and 100 CU-hours per project/month | Compute allowance is finite; monitor usage and export data separately. |
 
-The repository includes `render.yaml` for the two Render services. Create the Neon database separately, then supply its standard `postgresql://` connection string to the Render Blueprint when prompted. The API normalizes standard provider URLs to the installed psycopg 3 driver. Choose the nearest available Singapore region for both API and database if offered.
+The repository includes a single-service `render.yaml` Blueprint. Create the Neon database separately, then supply its standard `postgresql://` connection string to the Render Blueprint when prompted. The API normalizes standard provider URLs to the installed psycopg 3 driver. Choose Singapore for the Render service and the nearest available Neon region if offered.
 
 Do **not** use Render's free Postgres for this project: its free databases expire after 30 days and do not provide backups. Neon is the database in this setup. Do not treat a free-tier preview as suitable for important personal records or public users.
 
@@ -30,7 +29,7 @@ Run locally (supply real values through your local secret manager; do not put th
 docker run --rm -p 8000:8000 \
   -e DATABASE_URL='postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE' \
   -e JWT_SECRET_KEY='REPLACE_WITH_A_UNIQUE_RANDOM_SECRET_OF_AT_LEAST_32_CHARACTERS' \
-  -e CORS_ORIGINS='["http://localhost:5173"]' \
+  -e CORS_ORIGINS='["http://localhost:8000"]' \
   gymsense-api
 ```
 
@@ -46,31 +45,26 @@ Set these in the API host's secret/environment settings:
 | `JWT_SECRET_KEY` | Unique, randomly generated secret with at least 32 characters. Store as a secret, not a plain repository variable. |
 | `JWT_ALGORITHM` | `HS256` unless the application is deliberately changed and reviewed to support another algorithm. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Current default is 30; review the product's session policy before changing it. |
-| `CORS_ORIGINS` | JSON array containing only the exact deployed frontend origin(s), e.g. `["https://app.example.com"]`. Do not use a wildcard with credentials. |
+| `CORS_ORIGINS` | JSON array containing the exact deployed same-origin site, e.g. `["https://gymsense-ai.onrender.com"]`. Local Vite development uses `http://localhost:5173`. Do not use a wildcard with credentials. |
+| `COOKIE_SECURE` | `true` on Render; `false` only for local HTTP development. |
+| `FORWARDED_ALLOW_IPS` | `*` on Render so Uvicorn trusts the platform proxy's forwarded client address for rate-limit keys. Render routes public traffic through its proxy. |
 | `PORT` | Set by many container platforms automatically; the Docker command uses it when provided. |
 
-Do not use the local `.env` file in production. Never expose `DATABASE_URL` or `JWT_SECRET_KEY` to the frontend. The frontend only receives the public API origin.
+Do not use the local `.env` file in production. Never expose `DATABASE_URL` or `JWT_SECRET_KEY` to the frontend. The frontend uses relative `/api/...` requests in the hosted same-origin build.
 
 ## Frontend environment and build
 
-In the static frontend host's build settings:
-
-- Root / working directory: `frontend`
-- Build command: `npm ci && npm run build` (use `npm install` if no lockfile is committed)
-- Publish directory: `dist`
-- Build-time variable: `VITE_API_URL=https://YOUR_API_HOST`
+The Dockerfile uses a Node build stage to install the committed lockfile with `npm ci`, build the React app, and copy the output into the Python runtime image. The hosted frontend and API therefore share one origin; no public `VITE_API_URL` is required. Local Vite development can use `frontend/.env.example` to point to `http://localhost:8000`.
 
 Vite variables prefixed with `VITE_` are public and embedded in browser assets. Never put credentials or private keys in them.
-
-The current app is a single-page application. Configure the static host to serve `index.html` for application routes if client-side routes are introduced.
 
 ## Free-tier setup sequence
 
 1. Create a Neon account and a new PostgreSQL project. Select the closest available region to Render Singapore if offered.
 2. Copy the Neon connection string. Change its scheme from `postgresql://` to `postgresql+psycopg://` so it uses the psycopg v3 driver already installed by this repository. Preserve the host, credentials, database name, and `sslmode` query parameter. Never paste the connection string into chat or commit it.
-3. In Render, create a new Blueprint from this GitHub repository and select the `render.yaml` file. Review the two services before applying.
-4. When prompted for `DATABASE_URL`, enter the adjusted Neon connection string. Render generates `JWT_SECRET_KEY` automatically. The frontend's `VITE_API_URL` is set to the API service URL declared in the Blueprint.
-5. Confirm the frontend service URL matches the `CORS_ORIGINS` value on the API. If Render assigns a different URL, update `CORS_ORIGINS` in the API environment to the exact frontend origin, including `https://` and no trailing slash.
+3. In Render, create a new Blueprint from this GitHub repository and select the `render.yaml` file. Review the single web service before applying.
+4. When prompted for `DATABASE_URL`, enter the Neon connection string. Render generates `JWT_SECRET_KEY` automatically. Confirm `COOKIE_SECURE=true`, `FORWARDED_ALLOW_IPS=*`, and `CORS_ORIGINS` matches the assigned site origin.
+5. The frontend and API are served from the same Render origin. If Render assigns a different URL, update `CORS_ORIGINS` to that exact origin, including `https://` and no trailing slash.
 6. Deploy the Blueprint. The API's free-tier start command runs `alembic upgrade head` before starting Uvicorn. This is intentionally a single-instance preview setup; do not scale it to multiple replicas.
 7. Verify `GET /api/health` and `GET /api/health/ready`, then verify registration, login, profile loading and a test workout using a separate test account. Confirm account isolation before any wider testing.
 
@@ -78,8 +72,8 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 
 ## HTTPS, camera and browser checks
 
-- Frontend and API must use HTTPS in production.
-- Set `VITE_API_URL` to the HTTPS API origin and `CORS_ORIGINS` to the exact HTTPS frontend origin.
+- The single frontend/API origin must use HTTPS in production.
+- Hosted frontend requests use relative API paths; `CORS_ORIGINS` must include the exact HTTPS site origin for Origin validation.
 - Test camera permission and MediaPipe model loading on the deployed HTTPS site, on supported desktop and mobile browsers.
 - Confirm camera frames remain in the browser and are not sent to the API.
 - `/api/health` is a liveness probe; `/api/health/ready` executes `SELECT 1` against PostgreSQL and returns HTTP 503 if the database is unavailable. Render uses the readiness endpoint for deployment health checks.
@@ -88,8 +82,8 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 
 - [ ] Production database is managed, backed up, and uses TLS.
 - [ ] Unique JWT secret is stored in the API host's secret manager.
-- [ ] CORS allows only the deployed frontend origin.
-- [ ] Frontend API URL points to the HTTPS API.
+- [ ] Frontend and API are served from the same HTTPS origin.
+- [ ] `CORS_ORIGINS` and Origin validation match the exact deployed site origin.
 - [ ] No secrets or local `.env` files are present in the image or frontend build.
 - [ ] Alembic migrations complete successfully before API rollout.
 - [ ] CI is green for the exact commit being deployed.
@@ -105,7 +99,7 @@ See [the current data inventory](PRIVACY_DATA_INVENTORY.md) for the fields store
 
 - Rep estimates are experimental and have not been validated as a reliable coaching or medical feature.
 - The readiness endpoint verifies a basic PostgreSQL connection, but it is not a backup, restore, or full operational monitoring system.
-- Browser authentication now uses a short-lived `HttpOnly` cookie; the Render Blueprint enables `Secure` and `SameSite=None` for the separately hosted frontend/API origins, while local development uses `SameSite=Lax`. State-changing cookie-authenticated requests require a matching CSRF token and allowed Origin. A security review is still required before public use.
+- Browser authentication now uses a short-lived `HttpOnly`, `Secure`, `SameSite=Lax` cookie in the hosted same-origin setup. Local development also uses `SameSite=Lax`. State-changing cookie-authenticated requests require a matching CSRF token and allowed Origin. A security review is still required before public use.
 - Registration and login now have limits (10 registrations/hour and 10 login attempts/minute) keyed to the client address observed by the API. The in-process counters reset on service restart and are not shared across instances; verify Render's forwarded client-IP behavior, and use a shared store plus monitoring before scaling or unrestricted public access.
 - Email verification and password recovery are not implemented. Password-confirmed account deletion is implemented and cascades through the member's workout history.
 - A privacy notice, named support contact, retention/deletion policy and terms have not been finalized. Do not publish placeholder legal text or collect sensitive personal information.
@@ -114,7 +108,7 @@ See [the current data inventory](PRIVACY_DATA_INVENTORY.md) for the fields store
 
 ## Frontend response headers
 
-The Render Blueprint now configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS, and cache rules for hashed assets and `index.html`. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).
+FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS, and no-cache behavior for API responses. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).
 
 ## Free-tier limitations and launch boundary
 
