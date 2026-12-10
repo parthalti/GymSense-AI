@@ -232,6 +232,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
           phaseCandidateRef.current="";
           phaseCandidateSinceRef.current=0;
         }
+      } else {
+        phaseCandidateRef.current="";
+        phaseCandidateSinceRef.current=0;
       }
     }
     if(researchActiveRef.current && !pausedRef.current && now-researchLastSampleAtRef.current>=250){
