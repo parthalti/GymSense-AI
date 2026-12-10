@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -77,3 +80,30 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Run vision evaluation unit tests
         run: python -m unittest discover -s vision/evaluation -p 'test_*.py'
+
+  commit-frontend-lockfile:
+    name: Commit generated frontend lockfile
+    needs: [frontend-build, backend-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generate reproducible lockfile
+        working-directory: frontend
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfile if it is not tracked yet
+        run: |
+          if ! git ls-files --error-unmatch frontend/package-lock.json >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add frontend/package-lock.json
+            git commit -m "Add reproducible frontend dependency lockfile"
+            git push
+          fi
