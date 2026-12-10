@@ -1,6 +1,8 @@
 import hmac
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -8,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.limiter import limiter
 from app.routes_auth import router as auth_router
 from app.routes_workouts import router as workouts_router
 
