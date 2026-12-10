@@ -95,12 +95,20 @@ class WorkoutApiTests(unittest.TestCase):
         self.assertEqual(login.status_code, 200)
         self.assertEqual(login.json()["user"]["email"], "member@example.com")
         self.assertNotIn("access_token", login.json())
+        signed_out = self.client.post("/api/auth/logout", headers=self.csrf_headers())
+        self.assertEqual(signed_out.status_code, 200)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
 
     def test_cookie_authenticated_mutation_requires_csrf_header(self):
         registered = self.register("csrf@example.com")
         self.assertEqual(registered.status_code, 201)
         denied = self.client.post("/api/sessions")
         self.assertEqual(denied.status_code, 403)
+        wrong_origin = self.client.post(
+            "/api/sessions",
+            headers={**self.auth_headers(self.token_for("csrf@example.com")), "Origin": "https://untrusted.example"},
+        )
+        self.assertEqual(wrong_origin.status_code, 403)
         allowed = self.client.post("/api/sessions", headers=self.csrf_headers())
         self.assertEqual(allowed.status_code, 201)
 
