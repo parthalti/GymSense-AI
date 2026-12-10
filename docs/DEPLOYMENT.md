@@ -48,9 +48,24 @@ Set these in the API host's secret/environment settings:
 | `CORS_ORIGINS` | JSON array containing the exact deployed same-origin site, e.g. `["https://gymsense-ai.onrender.com"]`. Local Vite development uses `http://localhost:5173`. Do not use a wildcard with credentials. |
 | `COOKIE_SECURE` | `true` on Render; `false` only for local HTTP development. |
 | `FORWARDED_ALLOW_IPS` | `*` on Render so Uvicorn trusts the platform proxy's forwarded client address for rate-limit keys. Render routes public traffic through its proxy. |
+| `RESEND_API_KEY` | Resend API key stored as a Render secret. Never expose it to the browser or commit it. |
+| `EMAIL_FROM_ADDRESS` | Sender such as `GymSense AI <no-reply@your-verified-domain.example>`; the domain must be verified in Resend. |
+| `APP_BASE_URL` | Exact public HTTPS URL assigned to the Render service; email links use URL fragments so tokens are not sent in HTTP request URLs. |
+| `EMAIL_TOKEN_EXPIRE_MINUTES` | Defaults to `30`; controls verification and password-reset link expiry. |
 | `PORT` | Set by many container platforms automatically; the Docker command uses it when provided. |
 
 Do not use the local `.env` file in production. Never expose `DATABASE_URL` or `JWT_SECRET_KEY` to the frontend. The frontend uses relative `/api/...` requests in the hosted same-origin build.
+
+## Resend transactional email setup
+
+1. Create a Resend account and add a domain you control.
+2. Add the DNS records Resend supplies, then trigger verification and wait until Resend reports the domain as verified. The API must not send from an unverified custom domain.
+3. Create a restricted sending API key for that verified domain. Add it to Render as `RESEND_API_KEY`; do not paste it into chat, GitHub, frontend variables, or source files.
+4. Set `EMAIL_FROM_ADDRESS` to a sender on the verified domain, for example `GymSense AI <no-reply@your-domain.example>`.
+5. Confirm `APP_BASE_URL` matches the exact HTTPS URL Render assigned to the service. Email links carry their one-time tokens in URL fragments, not query strings.
+6. After deployment, test registration, email verification, password-reset delivery, expired-link rejection, single-use behavior, and sign-in after reset using a test account. Do not invite users until these checks pass.
+
+The API sends through Resend's HTTPS `/emails` endpoint with a request timeout and idempotency key. Raw action tokens are never stored in PostgreSQL; only SHA-256 hashes, purpose, expiry, and use time are stored. Verification and reset links expire after 30 minutes by default. Password reset increments the account auth version and invalidates existing sessions. Existing accounts present before this migration are marked verified to avoid locking out prior members.
 
 ## Frontend environment and build
 
@@ -114,7 +129,7 @@ FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Opti
 
 - Render Free web services spin down after 15 minutes idle and take about a minute to start again. The first login/API request may appear delayed.
 - Render Free web services have ephemeral local filesystems and can restart at any time. Store durable app records only in PostgreSQL, never in container files.
-- Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because email verification, password recovery, legal/privacy materials, backup/restore validation, and durable shared rate-limit storage remain unresolved, do not deploy or share a public URL yet.
+- Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because the Resend sender domain and API key have not yet been configured or delivery tested, and legal/privacy materials, backup/restore validation, and durable shared rate-limit storage remain unresolved, do not invite public users yet. A controlled private preview may be considered only after the deployment recheck passes.
 - Neon Free currently includes 1 GB of storage and 100 CU-hours per project/month. Monitor usage and keep a separate export of any data you need to retain.
 - Free-tier limits and terms can change. Check provider dashboards before deployment and monitor usage; do not add a payment method or upgrade plan without reviewing the cost.
 - Before inviting the public, add and review a privacy notice, support contact, retention schedule, email verification and recovery, a shared rate-limit store, backup/restore procedures and stronger operational monitoring. Account deletion is implemented, but its user-facing process and retention implications should be included in the reviewed notice.
