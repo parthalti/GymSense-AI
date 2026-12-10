@@ -60,6 +60,21 @@ jobs:
         run: python -m compileall -q backend/app backend/tests vision
       - name: Build production API container
         run: docker build -f backend/Dockerfile -t gymsense-api:ci .
+      - name: Smoke-test same-origin frontend and API container
+        run: |
+          docker run -d --name gymsense-preview -p 10000:10000 \
+            -e DATABASE_URL=postgresql+psycopg://ci:ci@localhost:5432/gymsense \
+            -e JWT_SECRET_KEY=ci-test-secret-key-with-at-least-32-characters \
+            -e CORS_ORIGINS='["http://localhost:10000"]' \
+            -e PORT=10000 \
+            gymsense-api:ci uvicorn app.main:app --host 0.0.0.0 --port 10000
+          trap 'docker rm -f gymsense-preview >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:10000/ -o /tmp/gymsense-index.html; then break; fi
+            sleep 1
+          done
+          grep -q 'id="root"' /tmp/gymsense-index.html
+          curl -fsS http://127.0.0.1:10000/api/health | grep -q '"status":"ok"'
       - name: Apply PostgreSQL migrations
         working-directory: backend
         env:
