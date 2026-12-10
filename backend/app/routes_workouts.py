@@ -71,9 +71,6 @@ def add_exercise_record(
     db: Session = Depends(get_db),
 ):
     workout = get_owned_session(session_id, current_user.id, db)
-    if workout.status != "active":
-        raise HTTPException(status_code=409, detail="Cannot add exercises to a finished session.")
-
     exercise_name = payload.exercise_name.strip()
     if len(exercise_name) < 2:
         raise HTTPException(status_code=422, detail="Exercise name is required.")
@@ -85,6 +82,11 @@ def add_exercise_record(
             ExerciseRecord.exercise_name == exercise_name,
         )
     )
+    if workout.status != "active":
+        if record is not None and record.reps == payload.reps:
+            return workout
+        raise HTTPException(status_code=409, detail="Cannot change exercises in a finished session.")
+
     if record is None:
         record = ExerciseRecord(
             session_id=workout.id,
