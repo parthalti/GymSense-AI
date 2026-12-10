@@ -72,7 +72,7 @@ From `backend/`, run `python -m unittest discover -s tests`. API tests use an is
 ## Frontend setup
 1. Install Node.js 20+.
 2. Open a terminal in `frontend/`.
-3. Run `npm install`.
+3. Run `npm ci` to install the exact locked dependency versions.
 4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`).
 5. Run `npm run dev` and open http://localhost:5173.
 
