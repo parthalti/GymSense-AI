@@ -26,6 +26,18 @@ class AuthResponse(BaseModel):
     user: UserResponse
 
 
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+
+
+class PasswordResetRequest(TokenRequest):
+    password: str = Field(min_length=12, max_length=128)
+
+
 class DeleteAccountRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
