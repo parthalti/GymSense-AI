@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FilesetResolver, PoseLandmarker, HandLandmarker, DrawingUtils } from "@mediapipe/tasks-vision";
+import { Activity, Camera, CameraOff, Check, CircleStop, Hand, LoaderCircle, Pause, Play, RefreshCw, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
+
+const VISION_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm";
+const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const EXERCISES = ["Squat", "Push-up", "Bicep curl"];
+
+function angle(a,b,c) {
+  if (!a || !b || !c) return 0;
+  const r = Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x);
+  let d=Math.abs(r*180/Math.PI); return d>180?360-d:d;
+}
+function visible(points, ids) { return ids.every(i=>points[i] && (points[i].visibility ?? 1)>.45); }
+function exerciseAngle(points, name) {
+  if(name==="Squat") {
+    const left=angle(points[23],points[25],points[27]), right=angle(points[24],points[26],points[28]);
+    return [left,right].filter((v,i)=>visible(points,i===0?[23,25,27]:[24,26,28])).sort((a,b)=>a-b)[0] || 0;
+  }
+  if(name==="Push-up") {
+    const left=angle(points[11],points[13],points[15]), right=angle(points[12],points[14],points[16]);
+    return [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16])).sort((a,b)=>a-b)[0] || 0;
+  }
+  const left=angle(points[11],points[13],points[15]), right=angle(points[12],points[14],points[16]);
+  return [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16])).sort((a,b)=>a-b)[0] || 0;
+}
+function fingers(hand) {
+  const tip=[8,12,16,20], pip=[6,10,14,18];
+  const extended=tip.map((t,i)=>hand[t].y < hand[pip[i]].y);
+  const thumb=hand[4].x < hand[3].x ? hand[4].x < hand[2].x-.025 : hand[4].x > hand[2].x+.025;
+  const count=extended.filter(Boolean).length;
+  if(count===4 && thumb) return "palm";
+  if(count===0 && thumb) return "thumb";
+  if(extended[0]&&extended[1]&&!extended[2]&&!extended[3]) return "victory";
+  if(count===0&&!thumb) return "fist";
+  return "";
+}
+
+export default function LiveWorkout({ api, sessions, onCompleted }) {
+  const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
+  const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
+  const phaseRef=useRef("up"), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0);
+  const repRef=useRef(0), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
+  const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
+  const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
+  const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None");
+  const [angleValue,setAngleValue]=useState(0), [sessionId,setSessionId]=useState(null);
+  const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true);
+
+  const say=useCallback((words)=>{ if(!voice || !("speechSynthesis" in window))return; window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(words)); },[voice]);
+  const stopCamera=useCallback(()=>{ cancelAnimationFrame(rafRef.current); if(streamRef.current)streamRef.current.getTracks().forEach(t=>t.stop()); streamRef.current=null; if(videoRef.current)videoRef.current.srcObject=null; setStatus("idle"); },[]);
+  const finish=useCallback(async()=>{
+    if(!sessionRef.current || saving)return;
+    setSaving(true);
+    try {
+      if(repRef.current>0) await api.post(`/api/sessions/${sessionRef.current}/exercises`,{exercise_name:exerciseRef.current,reps:repRef.current});
+      await api.post(`/api/sessions/${sessionRef.current}/finish`);
+      setMessage(`Saved ${repRef.current} ${exerciseRef.current} reps to your workout history.`);
+      say("Workout session saved.");
+      stopCamera(); sessionRef.current=null; setSessionId(null);
+      await onCompleted?.();
+    } catch(e) { setCameraError(e.response?.data?.detail || "Could not save this session. Check your connection and try again."); }
+    finally { setSaving(false); }
+  },[api,onCompleted,saving,say,stopCamera]);
+
+  const start=useCallback(async()=>{
+    setCameraError(""); setMessage("Requesting camera permission…");
+    try {
+      let session=sessions?.find(s=>s.status==="active");
+      if(!session){const response=await api.post("/api/sessions");session=response.data;}
+      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);phaseRef.current="up";pausedRef.current=false;setPaused(false);
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
+      streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
+      setStatus("loading");setMessage("Loading on-device pose and hand models…");
+      const vision=await FilesetResolver.forVisionTasks(VISION_CDN);
+      poseRef.current=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:POSE_MODEL,delegate:"GPU"},runningMode:"VIDEO",numPoses:1});
+      handRef.current=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:HAND_MODEL,delegate:"GPU"},runningMode:"VIDEO",numHands:1});
+      setStatus("running");setMessage("Camera ready. Keep your full movement area in view.");
+      say("Camera ready. Start when you are comfortable.");
+      rafRef.current=requestAnimationFrame(loop);
+    } catch(e) {
+      stopCamera();setStatus("error");
+      setCameraError(e.name==="NotAllowedError"?"Camera permission was denied. Allow camera access in your browser settings.":e.name==="NotFoundError"?"No camera was found on this device.":`Could not start camera or load the vision models: ${e.message}`);
+    }
+  },[api,sessions,say,stopCamera]);
+
+  const handleGesture=useCallback((name,now)=>{
+    if(!name){lastGesture.current="";gestureSince.current=0;return;}
+    if(name!==lastGesture.current){lastGesture.current=name;gestureSince.current=now;return;}
+    if(now-gestureSince.current<1100 || now-gestureCooldown.current<1800)return;
+    gestureCooldown.current=now;lastGesture.current="";
+    if(name==="palm"){pausedRef.current=true;setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
+    if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
+    if(name==="victory"){const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Repetition count reset for this exercise.`);say(next);}
+    if(name==="fist"){setGesture("Fist · stop requested");setMessage("Stop gesture detected. Use the Finish button to save your session.");say("Stop requested. Tap finish to save.");}
+  },[say]);
+
+  const loop=useCallback(()=>{
+    const video=videoRef.current,canvas=canvasRef.current;
+    if(!video||!canvas||video.readyState<2||!poseRef.current||!handRef.current){rafRef.current=requestAnimationFrame(loop);return;}
+    const now=performance.now();
+    if(now-lastFrame.current<70){rafRef.current=requestAnimationFrame(loop);return;}
+    lastFrame.current=now;
+    const pose=poseRef.current.detectForVideo(video,now), hands=handRef.current.detectForVideo(video,now);
+    const ctx=canvas.getContext("2d");canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(pose.landmarks?.[0]){
+      const pts=pose.landmarks[0], draw=new DrawingUtils(ctx);
+      draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#8d9bff",lineWidth:3});
+      draw.drawLandmarks(pts,{color:"#c4ccff",lineWidth:1,radius:3});
+      if(!pausedRef.current){
+        const a=exerciseAngle(pts,exerciseRef.current);
+        if(a>0){setAngleValue(Math.round(a));const down=exerciseRef.current==="Squat"?a<112:exerciseRef.current==="Push-up"?a<100:a<65;const up=exerciseRef.current==="Squat"?a>155:exerciseRef.current==="Push-up"?a>155:a>145;
+          if(down)phaseRef.current="down";
+          if(up&&phaseRef.current==="down"){phaseRef.current="up";repRef.current+=1;setReps(repRef.current);setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);if(repRef.current%5===0)say(`${repRef.current} repetitions.`);}
+        }
+      }
+    }
+    if(hands.landmarks?.[0]){
+      const hand=hands.landmarks[0];drawHand(ctx,hand,canvas.width,canvas.height);
+      handleGesture(fingers(hand),now);
+    } else handleGesture("",now);
+    rafRef.current=requestAnimationFrame(loop);
+  },[handleGesture,say]);
+
+  useEffect(()=>()=>{stopCamera();poseRef.current?.close();handRef.current?.close();if("speechSynthesis"in window)window.speechSynthesis.cancel();},[stopCamera]);
+  useEffect(()=>{exerciseRef.current=exercise;},[exercise]);
+
+  return <section className="vision-layout">
+    <div className="panel vision-camera-panel">
+      <div className="vision-stage">
+        <video ref={videoRef} className="vision-video" playsInline muted/>
+        <canvas ref={canvasRef} className="vision-canvas"/>
+        {status!=="running"&&<div className="vision-overlay"><div className="vision-overlay-icon">{status==="loading"?<LoaderCircle className="spin" size={30}/>:<Camera size={31}/>}</div><b>{status==="loading"?"Preparing AI models":status==="error"?"Camera unavailable":"Your private workout space"}</b><span>{status==="loading"?"Loading pose and hand tracking locally in this browser.":status==="error"?"Resolve the camera issue below and try again.":"Your camera stays on this device. No video is uploaded."}</span></div>}
+        <div className="vision-live-tag"><i/>{status==="running"?"LIVE ANALYSIS":"CAMERA OFF"}</div>
+        {status==="running"&&<div className="vision-rep-badge"><span>REPS</span><b>{reps}</b></div>}
+      </div>
+      <div className="vision-stage-footer"><div><b>{status==="running"?"Movement tracking active":"Live movement analysis"}</b><span>{message}</span></div><span className="privacy-mini"><ShieldCheck size={14}/> On-device</span></div>
+      {cameraError&&<div className="vision-error">{cameraError}</div>}
+    </div>
+    <div className="panel vision-control-panel">
+      <div className="panel-heading"><div><h3>Workout controls</h3><p>Pose + hand tracking · processed locally</p></div><Activity size={19}/></div>
+      <label className="field-label">EXERCISE</label>
+      <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;}}>{EXERCISES.map(x=><option key={x}>{x}</option>)}</select>
+      <div className="vision-metrics"><div><span>REPETITIONS</span><b>{reps}</b></div><div><span>JOINT ANGLE</span><b>{angleValue?angleValue+"°":"—"}</b></div></div>
+      <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":phaseRef.current==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
+      <div className="gesture-card"><div className="gesture-card-title"><Hand size={16}/> HAND GESTURES</div><div className="gesture-grid"><span>✋ Open palm <b>Pause</b></span><span>👍 Thumbs up <b>Resume</b></span><span>✌️ Victory <b>Next exercise</b></span><span>✊ Fist <b>Stop cue</b></span></div><small>Hold a gesture steadily; commands are debounced to reduce accidental triggers.</small><small className="gesture-current">Detected: {gesture}</small></div>
+      <div className="vision-actions">
+        {status==="running"?<><button className="outline-btn full" onClick={()=>{pausedRef.current=!pausedRef.current;setPaused(pausedRef.current);setMessage(pausedRef.current?"Workout paused.":"Workout resumed.");}}>{paused?<Play size={16}/>:<Pause size={16}/>} {paused?"Resume":"Pause"}</button><button className="primary-btn full" disabled={saving} onClick={finish}>{saving?<LoaderCircle className="spin" size={16}/>:<CircleStop size={16}/>} {saving?"Saving…":"Finish & save session"}</button></>:<button className="primary-btn full" onClick={start}><Camera size={17}/> Start camera & workout</button>}
+        <button className="voice-toggle" onClick={()=>setVoice(!voice)}><Volume2 size={15}/>{voice?"Voice guidance on":"Voice guidance off"}</button>
+      </div>
+      <div className="vision-disclaimer"><ShieldCheck size={15}/><span>Movement estimates are informational and may be inaccurate. Use a comfortable range of motion; stop if anything feels uncomfortable. Camera video is not stored or sent to the server.</span></div>
+    </div>
+  </section>;
+}
+
+function drawHand(ctx,landmarks,w,h){
+  const chains=[[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20],[5,9,13,17]];
+  ctx.lineWidth=3;ctx.strokeStyle="#67e5c0";ctx.fillStyle="#d5fff2";
+  for(const chain of chains){ctx.beginPath();chain.forEach((id,i)=>{const p=landmarks[id];if(i===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);});ctx.stroke();}
+  for(const p of landmarks){ctx.beginPath();ctx.arc(p.x*w,p.y*h,4,0,Math.PI*2);ctx.fill();}
+}
