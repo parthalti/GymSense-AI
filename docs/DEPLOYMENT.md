@@ -41,7 +41,7 @@ Set these in the API host's secret/environment settings:
 
 | Variable | Production value |
 |---|---|
-| `DATABASE_URL` | Managed PostgreSQL URL using the `postgresql+psycopg://` SQLAlchemy driver. Follow the database provider's TLS requirements. |
+| `DATABASE_URL` | Managed PostgreSQL URL (`postgresql://` or `postgresql+psycopg://`); the API normalizes standard provider URLs to psycopg 3. Follow the provider TLS requirements. |
 | `JWT_SECRET_KEY` | Unique, randomly generated secret with at least 32 characters. Store as a secret, not a plain repository variable. |
 | `JWT_ALGORITHM` | `HS256` unless the application is deliberately changed and reviewed to support another algorithm. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Current default is 30; review the product's session policy before changing it. |
@@ -61,7 +61,7 @@ Vite variables prefixed with `VITE_` are public and embedded in browser assets. 
 ## Free-tier setup sequence
 
 1. Create a Neon account and a new PostgreSQL project. Select the closest available region to Render Singapore if offered.
-2. Copy the Neon connection string. Change its scheme from `postgresql://` to `postgresql+psycopg://` so it uses the psycopg v3 driver already installed by this repository. Preserve the host, credentials, database name, and `sslmode` query parameter. Never paste the connection string into chat or commit it.
+2. Copy the standard Neon `postgresql://` connection string. The API normalizes it to the installed psycopg 3 driver. Preserve the host, credentials, database name, and `sslmode` query parameter. Never paste the connection string into chat or commit it.
 3. In Render, create a new Blueprint from this GitHub repository and select the `render.yaml` file. Review the single web service before applying.
 4. When prompted for `DATABASE_URL`, enter the Neon connection string. Render generates `JWT_SECRET_KEY` automatically. Confirm `COOKIE_SECURE=true`, `FORWARDED_ALLOW_IPS=*`, and `CORS_ORIGINS` matches the assigned site origin.
 5. The frontend and API are served from the same Render origin. If Render assigns a different URL, update `CORS_ORIGINS` to that exact origin, including `https://` and no trailing slash.
@@ -108,7 +108,7 @@ See [the current data inventory](PRIVACY_DATA_INVENTORY.md) for the fields store
 
 ## Frontend response headers
 
-FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS, and no-cache behavior for API responses. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).
+FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS on HTTPS responses, and no-cache behavior for API responses. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).
 
 ## Free-tier limitations and launch boundary
 
