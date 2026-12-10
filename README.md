@@ -36,7 +36,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 ### API endpoints
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /api/health | API health |
+| GET | /api/health | API liveness |\n| GET | /api/health/ready | API and PostgreSQL readiness |
 | POST | /api/auth/register | Create a member account |
 | POST | /api/auth/login | Authenticate a member |
 | GET | /api/auth/me | Current authenticated member |
