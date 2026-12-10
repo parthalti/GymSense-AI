@@ -9,7 +9,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
 from app.limiter import limiter
-from app.schemas import AuthResponse, LoginRequest, RegisterRequest, UserResponse
+from app.schemas import AuthResponse, DeleteAccountRequest, LoginRequest, RegisterRequest, UserResponse
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
@@ -81,6 +81,22 @@ def logout(response: Response):
     response.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="lax")
     response.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="lax")
     return {"status": "signed_out"}
+
+
+@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    payload: DeleteAccountRequest,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.password, current_user.password_hash):
+        raise HTTPException(status_code=401, detail="Password confirmation failed.")
+    db.delete(current_user)
+    db.commit()
+    response.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="none" if settings.cookie_secure else "lax")
+    response.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="none" if settings.cookie_secure else "lax")
+    return response
 
 
 @router.get("/me", response_model=UserResponse)
