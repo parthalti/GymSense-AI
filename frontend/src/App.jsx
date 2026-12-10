@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import LiveWorkout from "./components/LiveWorkout";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell } from "recharts";
 import {
   Activity, ArrowUpRight, Bell, Camera, Check, ChevronDown, CircleHelp,
   Clock3, Dumbbell, Flame, LayoutDashboard, LogOut, Menu, Plus, Settings,
@@ -121,6 +122,7 @@ function App() {
 
           {active==="Profile" ? <section className="panel profile-panel"><div className="avatar profile-avatar">{(user.full_name||"U").slice(0,1).toUpperCase()}</div><div><h2>{user.full_name}</h2><p className="muted">{user.email}</p><span className="status-pill"><ShieldCheck size={14}/> Authenticated account</span></div></section> :
           active==="Workout Studio" ? <LiveWorkout api={api} sessions={sessions} onCompleted={loadDashboard}/> :
+          active==="Progress" ? <ProgressView sessions={sessions}/> :
           <>
             <section className="hero-card">
               <div className="hero-copy"><div className="hero-tag"><Zap size={13}/> THE NEXT REP STARTS HERE</div><h2>Train with purpose.<br/><span>Progress with insight.</span></h2><p>Your workout history, movement insights, and training space — together in one place.</p><button className="hero-btn" onClick={startSession}>Enter workout studio <ArrowUpRight size={17}/></button></div>
@@ -148,6 +150,42 @@ function App() {
 }
 
 function Stat({icon:Icon,label,value,foot}) { return <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={17}/></div></div><strong>{value}</strong><small>{foot}</small></div>; }
+
+function ProgressView({ sessions }) {
+  const valid = sessions.filter(s => s.status === "finished" || (s.exercises || []).length);
+  const totalReps = valid.reduce((sum,s) => sum + (s.exercises || []).reduce((n,x) => n + (Number(x.reps) || 0),0),0);
+  const days = Array.from({length:7},(_,i) => {
+    const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate()-(6-i));
+    const key = date.toLocaleDateString("en-CA");
+    const daySessions = valid.filter(s => new Date(s.started_at).toLocaleDateString("en-CA") === key);
+    return { day: date.toLocaleDateString("en-US",{weekday:"short"}), workouts:daySessions.length, reps:daySessions.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.reps)||0),0),0) };
+  });
+  const exerciseMap = {};
+  valid.forEach(s => (s.exercises || []).forEach(x => { const name=x.exercise_name || "Other"; exerciseMap[name]=(exerciseMap[name]||0)+(Number(x.reps)||0); }));
+  const split = Object.entries(exerciseMap).map(([name,value])=>({name,value}));
+  const palette = ["#d7ff3f","#a8b59a","#778078","#e7e5da","#59635a"];
+  const bestDay = [...days].sort((a,b)=>b.reps-a.reps)[0];
+  return <section className="progress-page">
+    <div className="progress-intro"><div><div className="eyebrow"><TrendingUp size={14}/> YOUR TRAINING DATA</div><h2>Progress, <span>in motion.</span></h2><p className="muted">A clear view of the sessions and repetitions saved to your account.</p></div><div className="progress-stamp">GS / DATA LOG</div></div>
+    <div className="progress-kpis">
+      <div className="progress-kpi"><span>SESSIONS LOGGED</span><b>{valid.length}</b><small>Saved workouts</small></div>
+      <div className="progress-kpi accent-kpi"><span>TOTAL REPS</span><b>{totalReps.toLocaleString()}</b><small>Across recorded exercises</small></div>
+      <div className="progress-kpi"><span>EXERCISES TRACKED</span><b>{split.length}</b><small>Distinct exercise types</small></div>
+      <div className="progress-kpi"><span>TOP DAY · 7D</span><b>{bestDay?.reps ? bestDay.day : "—"}</b><small>{bestDay?.reps ? bestDay.reps+" reps recorded" : "No recent activity"}</small></div>
+    </div>
+    <div className="progress-charts">
+      <div className="panel progress-chart-panel"><div className="panel-heading"><div><h3>Weekly activity</h3><p>Repetitions from your last seven days</p></div><span className="chart-unit">REPS / DAY</span></div>
+        {totalReps ? <div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><BarChart data={days} margin={{top:12,right:8,left:-18,bottom:0}}><CartesianGrid stroke="#30362d" vertical={false}/><XAxis dataKey="day" axisLine={false} tickLine={false} tick={{fill:"#8e958b",fontSize:11}}/><YAxis axisLine={false} tickLine={false} tick={{fill:"#737b71",fontSize:10}}/><Tooltip cursor={{fill:"#d7ff3f12"}} contentStyle={{background:"#1a1d19",border:"1px solid #3a4435",borderRadius:10,color:"#f1f0e8"}}/><Bar dataKey="reps" fill="#d7ff3f" radius={[5,5,0,0]} maxBarSize={34}/></BarChart></ResponsiveContainer></div> : <div className="chart-empty"><Activity size={25}/><b>Your activity chart will appear here.</b><span>Finish a workout to start building your data history.</span></div>}
+      </div>
+      <div className="panel progress-chart-panel exercise-breakdown"><div className="panel-heading"><div><h3>Exercise mix</h3><p>Reps by exercise type</p></div><span className="chart-unit">ALL TIME</span></div>
+        {split.length ? <><div className="donut-wrap"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={split} dataKey="value" nameKey="name" innerRadius={62} outerRadius={88} paddingAngle={3} stroke="none">{split.map((x,i)=><Cell key={x.name} fill={palette[i%palette.length]}/>)}</Pie><Tooltip contentStyle={{background:"#1a1d19",border:"1px solid #3a4435",borderRadius:10,color:"#f1f0e8"}}/></PieChart></ResponsiveContainer><div className="donut-center"><b>{totalReps.toLocaleString()}</b><span>TOTAL REPS</span></div></div><div className="exercise-legend">{split.map((x,i)=><div key={x.name}><i style={{background:palette[i%palette.length]}}/><span>{x.name}</span><b>{x.value.toLocaleString()}</b></div>)}</div></> : <div className="chart-empty"><Dumbbell size={25}/><b>No exercise breakdown yet.</b><span>Saved exercise records will appear here.</span></div>}
+      </div>
+    </div>
+    <div className="panel progress-history"><div className="panel-heading"><div><h3>Session archive</h3><p>Your saved training log</p></div><span className="chart-unit">{valid.length} RECORDS</span></div>
+      {valid.length ? <div className="archive-list">{valid.map(s=><div className="archive-row" key={s.id}><div className="archive-date"><b>{new Date(s.started_at).toLocaleDateString("en-US",{day:"2-digit"})}</b><span>{new Date(s.started_at).toLocaleDateString("en-US",{month:"short",year:"numeric"})}</span></div><div className="archive-info"><b>Training session</b><span>{(s.exercises||[]).map(x=>x.exercise_name).filter(Boolean).join(" / ") || "No exercise details"}</span></div><div className="archive-total"><b>{(s.exercises||[]).reduce((n,x)=>n+(Number(x.reps)||0),0)}</b><span>REPS</span></div><span className="archive-status">{s.status}</span></div>)}</div> : <div className="archive-empty">Your completed workouts will be stored here automatically.</div>}
+    </div>
+  </section>;
+}
 
 function WorkoutPanel({onStart,onSave,show,exercise,setExercise,reps,setReps,sessions}) {
   const active = sessions.find(s=>s.status==="active");
