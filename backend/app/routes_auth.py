@@ -1,7 +1,6 @@
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from slowapi import Limiter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -47,7 +46,7 @@ def issue_csrf_token(response: Response):
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/hour")
+@limiter.limit("10/hour")
 def register(request: Request, payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
     normalized_email = str(payload.email).lower()
     existing_user = db.scalar(select(User).where(User.email == normalized_email))
