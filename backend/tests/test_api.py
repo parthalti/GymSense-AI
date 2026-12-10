@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
-from app.models import User
+from app.models import User, WorkoutSession
 from app.security import create_access_token
 from app.main import app
 
@@ -109,6 +109,12 @@ class WorkoutApiTests(unittest.TestCase):
         self.assertEqual(registered.status_code, 201)
         started = self.client.post("/api/sessions", headers=self.csrf_headers())
         self.assertEqual(started.status_code, 201)
+        session_id = started.json()["id"]
+        wrong_password = self.client.request(
+            "DELETE", "/api/auth/account", headers=self.csrf_headers(),
+            json={"password": "incorrect-password"},
+        )
+        self.assertEqual(wrong_password.status_code, 401)
         deleted = self.client.request(
             "DELETE",
             "/api/auth/account",
@@ -119,6 +125,7 @@ class WorkoutApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
         with self.TestSession() as db:
             self.assertEqual(db.scalar(select(User).where(User.email == "delete@example.com")), None)
+            self.assertIsNone(db.get(WorkoutSession, session_id))
 
     def test_duplicate_registration_is_rejected(self):
         self.assertEqual(self.register("duplicate@example.com").status_code, 201)
