@@ -175,7 +175,7 @@ def login(request: Request, payload: LoginRequest, response: Response, db: Sessi
 
 @router.post("/verify-email")
 @limiter.limit("10/minute")
-def verify_email(request: Request, payload: TokenRequest, db: Session = Depends(get_db)):
+def verify_email(request: Request, payload: TokenRequest, response: Response, db: Session = Depends(get_db)):
     action = find_valid_token(db, payload.token, VERIFY_PURPOSE)
     if action is None:
         raise HTTPException(status_code=400, detail="This verification link is invalid or expired.")
@@ -190,7 +190,7 @@ def verify_email(request: Request, payload: TokenRequest, db: Session = Depends(
 
 @router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("5/hour")
-def resend_verification(request: Request, payload: EmailRequest, db: Session = Depends(get_db)):
+def resend_verification(request: Request, payload: EmailRequest, response: Response, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is not None and not user.email_verified:
         raw_token = issue_action_token(db, user, VERIFY_PURPOSE)
@@ -204,7 +204,7 @@ def resend_verification(request: Request, payload: EmailRequest, db: Session = D
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("5/hour")
-def forgot_password(request: Request, payload: EmailRequest, db: Session = Depends(get_db)):
+def forgot_password(request: Request, payload: EmailRequest, response: Response, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is not None:
         raw_token = issue_action_token(db, user, RESET_PURPOSE)
@@ -219,7 +219,7 @@ def forgot_password(request: Request, payload: EmailRequest, db: Session = Depen
 
 @router.post("/reset-password")
 @limiter.limit("10/hour")
-def reset_password(request: Request, payload: PasswordResetRequest, db: Session = Depends(get_db)):
+def reset_password(request: Request, payload: PasswordResetRequest, response: Response, db: Session = Depends(get_db)):
     action = find_valid_token(db, payload.token, RESET_PURPOSE)
     if action is None:
         raise HTTPException(status_code=400, detail="This password reset link is invalid or expired.")
