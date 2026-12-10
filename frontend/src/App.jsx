@@ -32,6 +32,7 @@ function App() {
   const [exercise, setExercise] = useState("Squat");
   const [reps, setReps] = useState(10);
   const [notice, setNotice] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
 
   const api = useMemo(() => {
     const instance = axios.create({ baseURL: API, withCredentials: true });
@@ -80,6 +81,19 @@ function App() {
   async function logout() {
     try { await api.post("/api/auth/logout"); } catch {}
     clearAuth();
+  }
+
+  async function deleteAccount(e) {
+    e.preventDefault();
+    if (!window.confirm("Permanently delete your account and all saved workout history? This cannot be undone.")) return;
+    try {
+      await api.delete("/api/auth/account", { data: { password: deletePassword } });
+      clearAuth();
+      setDeletePassword("");
+      setNotice("Your account and saved workout data have been deleted.");
+    } catch (e) {
+      setError(e.response?.data?.detail || "Could not delete the account. Check your password and try again.");
+    }
   }
 
   async function startSession() {
@@ -137,7 +151,7 @@ function App() {
           {error && <div className="alert error"><CircleHelp size={17}/>{String(error)}<button onClick={()=>setError("")}><X size={16}/></button></div>}
           {notice && <div className="alert success"><Check size={17}/>{notice}<button onClick={()=>setNotice("")}><X size={16}/></button></div>}
 
-          {active==="Profile" ? <section className="panel profile-panel"><div className="avatar profile-avatar">{(user.full_name||"U").slice(0,1).toUpperCase()}</div><div><h2>{user.full_name}</h2><p className="muted">{user.email}</p><span className="status-pill"><ShieldCheck size={14}/> Authenticated account</span></div></section> :
+          {active==="Profile" ? <><section className="panel profile-panel"><div className="avatar profile-avatar">{(user.full_name||"U").slice(0,1).toUpperCase()}</div><div><h2>{user.full_name}</h2><p className="muted">{user.email}</p><span className="status-pill"><ShieldCheck size={14}/> Authenticated account</span></div></section><section className="panel danger-zone"><h3>Delete account</h3><p className="muted">Permanently remove your account and all associated workout history. This cannot be undone.</p><form className="auth-form-wrap" onSubmit={deleteAccount}><label className="field-label" htmlFor="delete-password">CONFIRM YOUR PASSWORD</label><input id="delete-password" type="password" autoComplete="current-password" value={deletePassword} onChange={e=>setDeletePassword(e.target.value)} required/><button className="outline-btn" type="submit">Delete account and data</button></form></section></> :
           active==="Workout Studio" ? <LiveWorkout api={api} sessions={sessions} onCompleted={loadDashboard}/> :
           active==="Progress" ? <ProgressView sessions={sessions}/> :
           <>
