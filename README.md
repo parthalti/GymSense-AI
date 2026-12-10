@@ -89,7 +89,7 @@ The current frontend includes real registration/login, authenticated profile loa
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
 
 ## Deployment readiness
-A free-tier preview setup is prepared with a [Render Blueprint](render.yaml), a [deployment guide](docs/DEPLOYMENT.md), and the backend Dockerfile. It uses Render for the static frontend/API and Neon for PostgreSQL. Free API hosting sleeps when idle and is for controlled demos/testing, not reliable production. No hosted service has been deployed yet.
+A free-tier preview setup is prepared with a [Render Blueprint](render.yaml), a [deployment guide](docs/DEPLOYMENT.md), and the backend Dockerfile. It uses one Render Docker web service for the React frontend and FastAPI API, with Neon for PostgreSQL. The free Render service sleeps when idle and is suitable only for a controlled preview, not production. No hosted service has been deployed yet.
 
 ## License
 No license has been selected yet.
