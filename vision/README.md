@@ -12,7 +12,9 @@ The browser downloads Google's pre-trained MediaPipe Pose Landmarker and Hand La
 
 ## Collecting a useful evaluation dataset
 
-Before training anything, collect labelled landmark data from consenting volunteers. Store landmark coordinates/features and labels only; do not save raw camera video by default. Use a clear consent notice and allow participants to opt out.
+The Workout Studio includes an optional **Research Export** panel. It is disabled by default and requires an explicit adult-only consent confirmation. It samples the active exercise's joint angle and visibility locally in the browser, at roughly four samples per second. It does not record camera video, names, email addresses, account IDs, or upload data to the API. The user must manually mark completed repetitions and explicitly export a CSV; closing the page before export discards the in-memory capture.
+
+Use this feature only with consenting adult volunteers (18+) who understand what is being collected. Do not collect data from minors. Participation must be voluntary, and a participant can stop capture at any time. Do not pressure anyone to exercise or complete a target. The export contains a random capture ID, exercise label, elapsed timestamp, joint angle, visibility flag, and a manually marked rep event.
 
 Each CSV row represents one sampled frame and must contain:
 - `session_id`: random session identifier, not a person's name or email.
@@ -20,9 +22,9 @@ Each CSV row represents one sampled frame and must contain:
 - `timestamp`: seconds from the start of that capture.
 - `angle`: the joint angle calculated by the current counter.
 - `visible`: whether the required landmarks passed the visibility check.
-- `ground_truth_rep`: 1 only on the frame where a completed rep is manually labelled; otherwise 0.
+- `ground_truth_rep`: 1 only on the latest visible sample when the participant/reviewer presses **Mark completed rep**; otherwise 0. Review the exported labels before evaluation.
 
-Collect varied camera distances, viewpoints, lighting, clothing, and body proportions. Include incomplete/ambiguous movements as negative examples. Have labels reviewed; do not label from the model's own predictions.
+Collect varied camera distances, viewpoints, lighting, and clothing only where participants have freely consented. Include ordinary non-rep movement and incomplete cycles as negative examples. Have labels reviewed; do not label from the model's own predictions. Do not store the exported CSV in a public repository or share it without the participants' permission.
 
 ## Evaluate before tuning
 
