@@ -33,13 +33,20 @@ function App() {
   const [reps, setReps] = useState(10);
   const [notice, setNotice] = useState("");
 
-  const api = useMemo(() => axios.create({
-    baseURL: API,
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
-  }), [token]);
+  const api = useMemo(() => {
+    const instance = axios.create({ baseURL: API, withCredentials: true });
+    instance.interceptors.request.use(config => {
+      if (["post", "put", "patch", "delete"].includes((config.method || "get").toLowerCase()) && csrfToken) {
+        config.headers["X-CSRF-Token"] = csrfToken;
+      }
+      return config;
+    });
+    return instance;
+  }, []);
 
   async function loadDashboard() {
     try {
+      await refreshCsrf();
       const [me, history] = await Promise.all([
         api.get("/api/auth/me"), api.get("/api/sessions")
       ]);
@@ -58,17 +65,21 @@ function App() {
     try {
       const path = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload = authMode === "login" ? { email: auth.email, password: auth.password } : auth;
-      const { data } = await client.post(path, payload);
-      const next = data.access_token;
-      localStorage.setItem("gs_token", next);
-      setToken(next);
+      await refreshCsrf();
+      await client.post(path, payload);
+      setToken("cookie-session");
     } catch (e) {
       setError(e.response?.data?.detail?.[0]?.msg || e.response?.data?.detail || "Authentication failed. Please check your details.");
     } finally { setBusy(false); }
   }
 
-  function logout() {
-    localStorage.removeItem("gs_token"); setToken(""); setUser(null); setSessions([]);
+  function clearAuth() {
+    csrfToken = ""; setToken(""); setUser(null); setSessions([]);
+  }
+
+  async function logout() {
+    try { await api.post("/api/auth/logout"); } catch {}
+    clearAuth();
   }
 
   async function startSession() {
