@@ -51,16 +51,16 @@ The initial persistent backend foundation is in place. Computer-vision features,
 
 ## Local setup
 1. Install Python 3.11+ and PostgreSQL.
-2. Create a PostgreSQL database for GymSense AI.
-3. Copy .env.example to .env and set a strong, unique JWT secret and database URL.
-4. From backend/, create a virtual environment and install requirements:
-   - Windows: python -m venv .venv && .venv\Scripts\activate
-   - macOS/Linux: python -m venv .venv && source .venv/bin/activate
-   - pip install -r requirements.txt
-5. Run: uvicorn app.main:app --reload
-6. Open http://127.0.0.1:8000/docs
+2. Create a PostgreSQL database for GymSense AI and a dedicated login role.
+3. Copy the root `.env.example` to root `.env` and set the database URL, plus a unique JWT secret of at least 32 characters. Never commit `.env`.
+4. From `backend/`, create a virtual environment and install requirements:
+   - Windows: `python -m venv .venv` then `.venv\\Scripts\\activate`
+   - macOS/Linux: `python -m venv .venv` then `source .venv/bin/activate`
+   - Run `pip install -r requirements.txt`
+5. Run `uvicorn app.main:app --reload`.
+6. Open http://127.0.0.1:8000/docs.
 
-The API requires an explicitly configured PostgreSQL connection. It does not silently fall back to an in-memory or temporary database.
+The backend loads the root `.env` file regardless of whether Uvicorn is launched from the repository root or `backend/`. The API requires an explicitly configured PostgreSQL connection. It does not silently fall back to an in-memory or temporary database.
 
 ## Privacy and access control
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
