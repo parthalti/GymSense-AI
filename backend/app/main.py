@@ -5,11 +5,12 @@ from app import models  # noqa: F401
 from app.config import settings
 from app.database import Base, engine
 from app.routes_auth import router as auth_router
+from app.routes_workouts import router as workouts_router
 
 app = FastAPI(
     title="GymSense AI API",
     description="Member accounts and persistent workout platform API.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -33,3 +34,4 @@ def health_check():
 
 
 app.include_router(auth_router)
+app.include_router(workouts_router)
