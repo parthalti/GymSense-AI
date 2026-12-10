@@ -54,7 +54,18 @@ class WorkoutApiTests(unittest.TestCase):
     def auth_headers(self, token):
         return {"Authorization": f"Bearer {token}"}
 
-    def test_liveness_and_database_readiness(self):\n        live = self.client.get("/api/health")\n        self.assertEqual(live.status_code, 200)\n        self.assertEqual(live.json()["status"], "ok")\n\n        ready = self.client.get("/api/health/ready")\n        self.assertEqual(ready.status_code, 200)\n        self.assertEqual(ready.json()["database"], "reachable")\n        self.assertEqual(ready.headers["x-content-type-options"], "nosniff")\n        self.assertEqual(ready.headers["x-frame-options"], "DENY")\n\n    def test_register_login_and_current_member(self):
+    def test_liveness_and_database_readiness(self):
+        live = self.client.get("/api/health")
+        self.assertEqual(live.status_code, 200)
+        self.assertEqual(live.json()["status"], "ok")
+
+        ready = self.client.get("/api/health/ready")
+        self.assertEqual(ready.status_code, 200)
+        self.assertEqual(ready.json()["database"], "reachable")
+        self.assertEqual(ready.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(ready.headers["x-frame-options"], "DENY")
+
+    def test_register_login_and_current_member(self):
         registered = self.register("member@example.com")
         self.assertEqual(registered.status_code, 201)
         token = registered.json()["access_token"]
