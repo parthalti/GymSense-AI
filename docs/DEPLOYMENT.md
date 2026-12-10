@@ -120,10 +120,10 @@ The Render Blueprint now configures `X-Content-Type-Options`, `X-Frame-Options`,
 
 - Render Free web services spin down after 15 minutes idle and take about a minute to start again. The first login/API request may appear delayed.
 - Render Free web services have ephemeral local filesystems and can restart at any time. Store durable app records only in PostgreSQL, never in container files.
-- Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because email verification, password recovery, account deletion, legal/privacy materials, and durable shared rate-limit storage remain unresolved, do not deploy or share a public URL yet.
+- Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because email verification, password recovery, legal/privacy materials, backup/restore validation, and durable shared rate-limit storage remain unresolved, do not deploy or share a public URL yet.
 - Neon Free currently includes 1 GB of storage and 100 CU-hours per project/month. Monitor usage and keep a separate export of any data you need to retain.
 - Free-tier limits and terms can change. Check provider dashboards before deployment and monitor usage; do not add a payment method or upgrade plan without reviewing the cost.
-- Before inviting the public, add and review a privacy notice, support contact, retention/deletion process, abuse controls and stronger operational monitoring. The current app does not document all of these as implemented.
+- Before inviting the public, add and review a privacy notice, support contact, retention schedule, email verification and recovery, a shared rate-limit store, backup/restore procedures and stronger operational monitoring. Account deletion is implemented, but its user-facing process and retention implications should be included in the reviewed notice.
 
 ## Pre-launch checklist
 
