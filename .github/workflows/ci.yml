@@ -25,9 +25,23 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-  backend-syntax:
-    name: Backend Python syntax check
+  backend-tests:
+    name: Backend migrations and API tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: gymsense
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d gymsense"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -39,7 +53,13 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Compile backend modules
         run: python -m compileall -q backend/app backend/tests vision
-      - name: Run backend security tests
+      - name: Apply PostgreSQL migrations
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/gymsense
+          JWT_SECRET_KEY: ci-test-secret-key-with-at-least-32-characters
+        run: alembic upgrade head
+      - name: Run backend security and API tests
         working-directory: backend
         env:
           DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/gymsense
