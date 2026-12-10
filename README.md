@@ -20,6 +20,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 - Voice announcements, live workout dashboard, and personal workout analytics.
 
 ## Architecture
+- The hosted Render preview serves the React frontend and FastAPI API from one origin to keep browser authentication cookies same-site.
 - frontend/: React + Vite web application.
 - backend/: FastAPI, authentication, session management, and persistence.
 - vision/: evaluation tools and documentation for the browser-based MediaPipe pipeline.
