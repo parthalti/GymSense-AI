@@ -77,5 +77,8 @@ The current frontend includes real registration/login, authenticated profile loa
 ## Privacy and access control
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
 
+## Deployment readiness
+A provider-neutral production deployment guide and backend Dockerfile are available: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The guide covers frontend hosting, API environment variables, managed PostgreSQL, one-time Alembic release migrations, HTTPS camera requirements, and pre-launch checks. No production service has been deployed yet.
+
 ## License
 No license has been selected yet.
