@@ -39,7 +39,7 @@ def issue_csrf_token(response: Response):
         max_age=COOKIE_MAX_AGE,
         httponly=False,
         secure=settings.cookie_secure,
-        samesite="none" if settings.cookie_secure else "lax",
+        samesite="lax",
         path="/api",
     )
     return {"csrf_token": token}
@@ -78,7 +78,7 @@ def login(request: Request, payload: LoginRequest, response: Response, db: Sessi
 
 @router.post("/logout")
 def logout(response: Response):
-    response.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="none" if settings.cookie_secure else "lax")
+    response.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="lax")
     response.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="lax")
     return {"status": "signed_out"}
 
@@ -95,8 +95,8 @@ def delete_account(
     db.delete(current_user)
     db.commit()
     result = Response(status_code=status.HTTP_204_NO_CONTENT)
-    result.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="none" if settings.cookie_secure else "lax")
-    result.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="none" if settings.cookie_secure else "lax")
+    result.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="lax")
+    result.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="lax")
     return result
 
 
