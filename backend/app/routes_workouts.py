@@ -74,15 +74,27 @@ def add_exercise_record(
     if workout.status != "active":
         raise HTTPException(status_code=409, detail="Cannot add exercises to a finished session.")
 
-    record = ExerciseRecord(
-        session_id=workout.id,
-        exercise_name=payload.exercise_name.strip(),
-        reps=payload.reps,
-    )
-    if len(record.exercise_name) < 2:
+    exercise_name = payload.exercise_name.strip()
+    if len(exercise_name) < 2:
         raise HTTPException(status_code=422, detail="Exercise name is required.")
 
-    db.add(record)
+    # One aggregate row per exercise type makes a retried save idempotent.
+    record = db.scalar(
+        select(ExerciseRecord).where(
+            ExerciseRecord.session_id == workout.id,
+            ExerciseRecord.exercise_name == exercise_name,
+        )
+    )
+    if record is None:
+        record = ExerciseRecord(
+            session_id=workout.id,
+            exercise_name=exercise_name,
+            reps=payload.reps,
+        )
+        db.add(record)
+    else:
+        record.reps = payload.reps
+
     db.commit()
     return get_owned_session(session_id, current_user.id, db)
 
