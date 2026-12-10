@@ -93,7 +93,7 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 - [ ] No secrets or local `.env` files are present in the image or frontend build.
 - [ ] Alembic migrations complete successfully before API rollout.
 - [ ] CI is green for the exact commit being deployed.
-- [ ] Registration, login, authenticated profile and workout history work on the deployed environment.
+- [ ] Registration, login, logout, cookie persistence, CSRF rejection, authenticated profile and workout history work on the deployed environment.
 - [ ] Cross-account access isolation has been verified.
 - [ ] Camera permissions and local model loading work over HTTPS.
 - [ ] Database backup and restore procedure is understood.
@@ -103,8 +103,8 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 
 - Rep estimates are experimental and have not been validated as a reliable coaching or medical feature.
 - The readiness endpoint verifies a basic PostgreSQL connection, but it is not a backup, restore, or full operational monitoring system.
-- The browser currently stores the bearer token in `localStorage`. This is accessible to JavaScript running on the page; before public use, move authentication to a reviewed HttpOnly-cookie design with CSRF protection, or complete an equivalent security review and mitigation.
-- Application-level rate limiting for registration and login is not implemented. Do not expose open registration to an unrestricted audience until abuse controls are in place.
+- Browser authentication now uses a short-lived `HttpOnly`, `SameSite=Lax` cookie, with `Secure` enabled by the Render Blueprint. State-changing cookie-authenticated requests require a matching CSRF token and allowed Origin. A security review is still required before public use.
+- Registration and login now have per-IP limits (10 registrations/hour and 10 login attempts/minute) using an in-process limiter. Counters reset on service restart and are not shared across instances; use a shared store and monitoring before scaling or unrestricted public access.
 - Email verification, password recovery and self-service account deletion are not implemented.
 - A privacy notice, named support contact, retention/deletion policy and terms have not been finalized. Do not publish placeholder legal text or collect sensitive personal information.
 - The frontend does not yet have a committed `package-lock.json`; npm dependency resolution is therefore not reproducible. Generate and commit a real lockfile, then switch CI and Render to `npm ci` before deployment.
@@ -114,7 +114,7 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 
 - Render Free web services spin down after 15 minutes idle and take about a minute to start again. The first login/API request may appear delayed.
 - Render Free web services have ephemeral local filesystems and can restart at any time. Store durable app records only in PostgreSQL, never in container files.
-- Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because registration is currently open and the blockers above remain, do not deploy or share a public URL yet.
+- Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because email verification, password recovery, account deletion, legal/privacy materials, and durable shared rate-limit storage remain unresolved, do not deploy or share a public URL yet.
 - Neon Free currently includes 1 GB of storage and 100 CU-hours per project/month. Monitor usage and keep a separate export of any data you need to retain.
 - Free-tier limits and terms can change. Check provider dashboards before deployment and monitor usage; do not add a payment method or upgrade plan without reviewing the cost.
 - Before inviting the public, add and review a privacy notice, support contact, retention/deletion process, abuse controls and stronger operational monitoring. The current app does not document all of these as implemented.
