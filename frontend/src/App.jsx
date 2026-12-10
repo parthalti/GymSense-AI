@@ -20,6 +20,7 @@ const cx = (...v) => v.filter(Boolean).join(" ");
 
 function App() {
   const [token, setToken] = useState("cookie-session");
+  const [sessionVersion, setSessionVersion] = useState(0);
   const [user, setUser] = useState(null);
   const [authMode, setAuthMode] = useState("login");
   const [auth, setAuth] = useState({ full_name: "", email: "", password: "" });
@@ -59,7 +60,7 @@ function App() {
     }
   }
 
-  useEffect(() => { if (token) loadDashboard(); }, [token]);
+  useEffect(() => { if (token) loadDashboard(); }, [token, sessionVersion]);
 
   async function submitAuth(e) {
     e.preventDefault(); setBusy(true); setError("");
@@ -69,7 +70,7 @@ function App() {
       await refreshCsrf();
       await client.post(path, payload);
       setToken("cookie-session");
-      await loadDashboard();
+      setSessionVersion(version => version + 1);
     } catch (e) {
       setError(e.response?.data?.detail?.[0]?.msg || e.response?.data?.detail || "Authentication failed. Please check your details.");
     } finally { setBusy(false); }
