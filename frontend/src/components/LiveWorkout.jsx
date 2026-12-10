@@ -179,7 +179,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(now-gestureUiAt.current>90){gestureUiAt.current=now;setGestureProgress(progress);}
     if(progress<1 || now-gestureCooldown.current<1800)return;
     gestureCooldown.current=now;lastGesture.current="";setGestureCandidate("");setGestureProgress(1);
-    if(name==="palm"){pausedRef.current=true;setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
+    if(name==="palm"){pausedRef.current=true;phaseRef.current="up";phaseCandidateRef.current="";phaseCandidateSinceRef.current=0;setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
     if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
     if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";phaseCandidateRef.current="";phaseCandidateSinceRef.current=0;setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
     if(name==="fist"){setGesture("Fist · saving session");setMessage("Stop gesture detected. Saving your workout.");say("Saving workout.");void finish();}
@@ -233,9 +233,16 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
           phaseCandidateSinceRef.current=0;
         }
       } else {
+        phaseRef.current="up";
         phaseCandidateRef.current="";
         phaseCandidateSinceRef.current=0;
       }
+    } else {
+      // Never complete a repetition across a tracking dropout. Require a
+      // fresh, fully observed down-to-up cycle after visibility returns.
+      phaseRef.current="up";
+      phaseCandidateRef.current="";
+      phaseCandidateSinceRef.current=0;
     }
     if(researchActiveRef.current && !pausedRef.current && now-researchLastSampleAtRef.current>=250){
       researchLastSampleAtRef.current=now;
