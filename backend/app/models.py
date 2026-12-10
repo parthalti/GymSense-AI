@@ -21,6 +21,9 @@ class User(Base):
         nullable=False,
     )
 
+    email_action_tokens: Mapped[list["EmailActionToken"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
     workout_sessions: Mapped[list["WorkoutSession"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
@@ -35,6 +38,8 @@ class EmailActionToken(Base):
     purpose: Mapped[str] = mapped_column(String(32), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped["User"] = relationship(back_populates="email_action_tokens")
 
 
 class WorkoutSession(Base):
