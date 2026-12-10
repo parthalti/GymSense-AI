@@ -25,7 +25,7 @@ def set_auth_cookie(response: Response, user: User) -> None:
         max_age=COOKIE_MAX_AGE,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite="none" if settings.cookie_secure else "lax",
         path="/api",
     )
 
@@ -39,7 +39,7 @@ def issue_csrf_token(response: Response):
         max_age=COOKIE_MAX_AGE,
         httponly=False,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite="none" if settings.cookie_secure else "lax",
         path="/api",
     )
     return {"csrf_token": token}
