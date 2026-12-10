@@ -59,3 +59,5 @@ body{background:var(--gs-bg);color:var(--gs-bone)}
 .research-capture-card button:disabled{opacity:.4;cursor:not-allowed}
 
 .danger-zone{max-width:550px;margin-top:16px;padding:24px;border:1px solid #633b43;background:rgba(68,25,34,.16)}.danger-zone h3{margin:0 0 8px;font:600 16px 'Space Grotesk';color:#f0b4b4}.danger-zone p{font-size:11px;line-height:1.6}.danger-zone .auth-form-wrap{display:grid;gap:9px;max-width:340px}.danger-zone .outline-btn{justify-self:start;border-color:#92545b;color:#ffc2c2;background:rgba(80,30,40,.35)}
+
+.form-success{margin:12px 0;padding:12px 14px;border:1px solid #596a3d;background:#20291b;color:#d7ff3f;border-radius:6px;font-size:12px;line-height:1.6}.auth-flow-actions{display:grid;gap:12px;margin-top:18px}.auth-flow-actions .text-btn{justify-self:start}
