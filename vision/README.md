@@ -50,3 +50,16 @@ The validator checks the required schema, supported exercise names, finite times
 ## When actual model training is justified
 
 Only after enough reviewed, diverse, consented landmark sequences exist should we train a small temporal exercise/phase classifier. Split by participant, compare against the current threshold baseline, and keep the test participants fully unseen. The current app has no labelled dataset, so training now would produce an unvalidated model and misleading accuracy claims.
+
+
+## Offline threshold calibration experiment
+
+After validating a reviewed CSV, run the exploratory sweep:
+
+```bash
+python vision/evaluation/sweep_rep_thresholds.py path/to/gymsense-anonymous-angle-labels.csv
+```
+
+The tool compares nearby down/up angle thresholds with the current baseline and reports precision, recall, F1, and TP/FP/FN counts per exercise. Narrow the search with `--exercise Squat`, adjust the search with `--range-degrees 10 --step-degrees 5`, or change event matching tolerance with `--tolerance-seconds 1.0`.
+
+This is a diagnostic, not an automatic model update. Because the sweep selects thresholds using the supplied labels, its best score is exploratory and optimistic. Do not copy the selected values into the live app unless they also perform well on separate, participant-held-out sessions. Keep all participant CSVs local and private.
