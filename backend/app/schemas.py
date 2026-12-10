@@ -26,6 +26,10 @@ class AuthResponse(BaseModel):
     user: UserResponse
 
 
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
 class ExerciseRecordCreate(BaseModel):
     exercise_name: str = Field(min_length=2, max_length=80)
     reps: int = Field(ge=0, le=10000)
