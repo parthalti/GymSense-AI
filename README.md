@@ -25,8 +25,29 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 - vision/: OpenCV and MediaPipe pose/hand processing.
 - PostgreSQL: persistent multi-user database.
 
+## Backend currently implemented
+- Member registration, login, and authenticated member profile.
+- Argon2 password hashing and JWT bearer authentication.
+- Start a workout session, record exercises/reps, finish a session, and list/view personal history.
+- Session endpoints enforce ownership: a member cannot read or modify another member's session.
+
+### API endpoints
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /api/health | API health |
+| POST | /api/auth/register | Create a member account |
+| POST | /api/auth/login | Authenticate a member |
+| GET | /api/auth/me | Current authenticated member |
+| POST | /api/sessions | Start a workout |
+| GET | /api/sessions | List your workout history |
+| GET | /api/sessions/{session_id} | View one of your sessions |
+| POST | /api/sessions/{session_id}/exercises | Save exercise name and rep count |
+| POST | /api/sessions/{session_id}/finish | Finish and persist session duration |
+
+Send the access token as `Authorization: Bearer <token>` for protected endpoints. Register/login request and response schemas are visible in the API docs.
+
 ## Development status
-This is the initial backend foundation. Computer-vision features, frontend screens, database migrations, and deployment will be added in staged, tested milestones. Planned features are not considered implemented until their code and tests exist.
+The initial persistent backend foundation is in place. Computer-vision features, frontend screens, database migrations, and deployment will be added in staged, tested milestones. Planned features are not considered implemented until their code and tests exist.
 
 ## Local setup
 1. Install Python 3.11+ and PostgreSQL.
@@ -42,7 +63,7 @@ This is the initial backend foundation. Computer-vision features, frontend scree
 The API requires an explicitly configured PostgreSQL connection. It does not silently fall back to an in-memory or temporary database.
 
 ## Privacy and access control
-Workout records are associated with the authenticated member. API handlers must verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
+Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
 
 ## License
 No license has been selected yet.
