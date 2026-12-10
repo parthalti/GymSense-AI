@@ -36,4 +36,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile backend modules
-        run: python -m compileall -q backend/app
+        run: python -m compileall -q backend/app vision
+      - name: Run vision evaluation unit tests
+        run: python -m unittest discover -s vision/evaluation -p 'test_*.py'
