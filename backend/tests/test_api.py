@@ -104,6 +104,22 @@ class WorkoutApiTests(unittest.TestCase):
         allowed = self.client.post("/api/sessions", headers=self.csrf_headers())
         self.assertEqual(allowed.status_code, 201)
 
+    def test_member_can_delete_account_and_cascaded_workout_history(self):
+        registered = self.register("delete@example.com")
+        self.assertEqual(registered.status_code, 201)
+        started = self.client.post("/api/sessions", headers=self.csrf_headers())
+        self.assertEqual(started.status_code, 201)
+        deleted = self.client.request(
+            "DELETE",
+            "/api/auth/account",
+            headers=self.csrf_headers(),
+            json={"password": "a-long-test-password-123"},
+        )
+        self.assertEqual(deleted.status_code, 204)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+        with self.TestSession() as db:
+            self.assertEqual(db.scalar(select(User).where(User.email == "delete@example.com")), None)
+
     def test_duplicate_registration_is_rejected(self):
         self.assertEqual(self.register("duplicate@example.com").status_code, 201)
         duplicate = self.register("DUPLICATE@example.com")
