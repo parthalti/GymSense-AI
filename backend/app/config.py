@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def require_postgresql(cls, value: str) -> str:
-        if not value.startswith("postgresql"):
+        if not value.startswith(("postgresql", "postgres://")):
             raise ValueError("DATABASE_URL must point to PostgreSQL.")
         return value
 
