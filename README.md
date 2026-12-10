@@ -7,7 +7,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 ## Product principles
 - Real member registration and login. No demo login or shared accounts.
 - Persistent records for members, workout sessions, and exercise results.
-- Members can access only their own workout data. Browser sessions use HttpOnly cookies; state-changing requests require CSRF validation.
+- Members can access only their own workout data. Browser sessions use HttpOnly cookies; state-changing requests require CSRF validation. Members can permanently delete their account and associated workout history after password confirmation.
 - Webcam processing is local by default; raw video is not uploaded or stored.
 - Analytics are calculated from saved records. New accounts show honest empty states, never fabricated activity.
 - Movement feedback is informational, not medical advice or a guarantee against injury.
