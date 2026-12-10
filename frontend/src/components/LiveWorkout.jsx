@@ -41,7 +41,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0);
   const phaseRef=useRef("up"), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0);
-  const repRef=useRef(0), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
+  const repRef=useRef(0), repTotalsRef=useRef({}), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
   const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None");
@@ -54,7 +54,10 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(!sessionRef.current || saving)return;
     setSaving(true);
     try {
-      if(repRef.current>0) await api.post(`/api/sessions/${sessionRef.current}/exercises`,{exercise_name:exerciseRef.current,reps:repRef.current});
+      repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;
+      for (const [exerciseName,totalReps] of Object.entries(repTotalsRef.current)) {
+        if(totalReps>0) await api.post(`/api/sessions/${sessionRef.current}/exercises`,{exercise_name:exerciseName,reps:totalReps});
+      }
       await api.post(`/api/sessions/${sessionRef.current}/finish`);
       setMessage(`Saved ${repRef.current} ${exerciseRef.current} reps to your workout history.`);
       say("Workout session saved.");
@@ -67,6 +70,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const start=useCallback(async()=>{
     setCameraError(""); setMessage("Requesting camera permission…");
     try {
+      repTotalsRef.current={};
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
       sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);phaseRef.current="up";pausedRef.current=false;setPaused(false);
@@ -74,8 +78,12 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
       setStatus("loading");setMessage("Loading on-device pose and hand models…");
       const vision=await FilesetResolver.forVisionTasks(VISION_CDN);
-      poseRef.current=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:POSE_MODEL,delegate:"GPU"},runningMode:"VIDEO",numPoses:1});
-      handRef.current=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:HAND_MODEL,delegate:"GPU"},runningMode:"VIDEO",numHands:1});
+      const createWithFallback=async (Factory,options)=>{
+        try { return await Factory.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:"GPU"}}); }
+        catch { return await Factory.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:"CPU"}}); }
+      };
+      poseRef.current=await createWithFallback(PoseLandmarker,{baseOptions:{modelAssetPath:POSE_MODEL},runningMode:"VIDEO",numPoses:1});
+      handRef.current=await createWithFallback(HandLandmarker,{baseOptions:{modelAssetPath:HAND_MODEL},runningMode:"VIDEO",numHands:1});
       setStatus("running");setMessage("Camera ready. Keep your full movement area in view.");
       say("Camera ready. Start when you are comfortable.");
       rafRef.current=requestAnimationFrame(loop);
@@ -92,9 +100,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     gestureCooldown.current=now;lastGesture.current="";
     if(name==="palm"){pausedRef.current=true;setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
     if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
-    if(name==="victory"){const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Repetition count reset for this exercise.`);say(next);}
-    if(name==="fist"){setGesture("Fist · stop requested");setMessage("Stop gesture detected. Use the Finish button to save your session.");say("Stop requested. Tap finish to save.");}
-  },[say]);
+    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);phaseRef.current="up";setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
+    if(name==="fist"){setGesture("Fist · saving session");setMessage("Stop gesture detected. Saving your workout.");say("Saving workout.");void finish();}
+  },[say,finish]);
 
   const loop=useCallback(()=>{
     const video=videoRef.current,canvas=canvasRef.current;
