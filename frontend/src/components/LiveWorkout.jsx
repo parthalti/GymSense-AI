@@ -16,11 +16,13 @@ function visible(points, ids) { return ids.every(i=>points[i] && (points[i].visi
 function exerciseAngle(points, name) {
   if(name==="Squat") {
     const left=angle(points[23],points[25],points[27]), right=angle(points[24],points[26],points[28]);
-    return [left,right].filter((v,i)=>visible(points,i===0?[23,25,27]:[24,26,28])).sort((a,b)=>a-b)[0] || 0;
+    const valid = [left,right].filter((v,i)=>visible(points,i===0?[23,25,27]:[24,26,28]));
+    return valid.length ? valid.reduce((sum,value)=>sum+value,0)/valid.length : 0;
   }
   if(name==="Push-up") {
     const left=angle(points[11],points[13],points[15]), right=angle(points[12],points[14],points[16]);
-    return [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16])).sort((a,b)=>a-b)[0] || 0;
+    const valid = [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16]));
+  return valid.length ? valid.reduce((sum,value)=>sum+value,0)/valid.length : 0;
   }
   const left=angle(points[11],points[13],points[15]), right=angle(points[12],points[14],points[16]);
   return [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16])).sort((a,b)=>a-b)[0] || 0;
@@ -153,7 +155,6 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         {status!=="running"&&<div className="vision-overlay"><div className="vision-overlay-icon">{status==="loading"?<LoaderCircle className="spin" size={30}/>:<Camera size={31}/>}</div><b>{status==="loading"?"Preparing AI models":status==="error"?"Camera unavailable":"Your private workout space"}</b><span>{status==="loading"?"Loading pose and hand tracking locally in this browser.":status==="error"?"Resolve the camera issue below and try again.":"Your camera stays on this device. No video is uploaded."}</span></div>}
         <div className="vision-live-tag"><i/>{status==="running"?"LIVE ANALYSIS":"CAMERA OFF"}</div>
         {status==="running"&&gestureCandidate&&<div className="gesture-detect-hud"><div className="gesture-detect-icon">{({palm:"✋",thumb:"👍",victory:"✌️",fist:"✊"})[gestureCandidate]}</div><div className="gesture-detect-copy"><b>{({palm:"PAUSE",thumb:"RESUME",victory:"NEXT EXERCISE",fist:"STOP & SAVE"})[gestureCandidate]}</b><span>Hold steady to confirm</span><div className="gesture-progress"><i style={{width:`${gestureProgress*100}%`}}/></div></div><span className="gesture-detect-percent">{Math.round(gestureProgress*100)}%</span></div>}
-        {status==="running"&&<div className="vision-rep-badge"><span>REPS</span><b>{reps}</b></div>}
         {status==="running"&&<div className="vision-rep-badge"><span>REPS</span><b>{reps}</b></div>}
       </div>
       <div className="vision-stage-footer"><div><b>{status==="running"?"Movement tracking active":"Live movement analysis"}</b><span>{message}</span></div><span className="privacy-mini"><ShieldCheck size={14}/> On-device</span></div>
