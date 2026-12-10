@@ -107,7 +107,7 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 - Registration and login now have per-IP limits (10 registrations/hour and 10 login attempts/minute) using an in-process limiter. Counters reset on service restart and are not shared across instances; use a shared store and monitoring before scaling or unrestricted public access.
 - Email verification and password recovery are not implemented. Password-confirmed account deletion is implemented and cascades through the member's workout history.
 - A privacy notice, named support contact, retention/deletion policy and terms have not been finalized. Do not publish placeholder legal text or collect sensitive personal information.
-- The frontend does not yet have a committed `package-lock.json`; npm dependency resolution is therefore not reproducible. Generate and commit a real lockfile, then switch CI and Render to `npm ci` before deployment.
+- A generated `frontend/package-lock.json` is now committed. CI and the Render build use `npm ci` for reproducible dependency installation.
 - Keep the research CSV export optional and adult-consent restricted; do not collect data from minors.
 
 ## Frontend response headers
