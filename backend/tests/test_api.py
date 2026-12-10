@@ -33,7 +33,6 @@ class WorkoutApiTests(unittest.TestCase):
         app.dependency_overrides[get_db] = override_get_db
 
     def tearDown(self):
-        self.client.close()
         app.dependency_overrides.clear()
         Base.metadata.drop_all(bind=self.engine)
 
