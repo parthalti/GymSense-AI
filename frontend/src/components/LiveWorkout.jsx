@@ -69,7 +69,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
 
   const markResearchRep=()=>{
     if(!researchActiveRef.current || !researchRowsRef.current.length)return;
-    researchRowsRef.current[researchRowsRef.current.length-1].ground_truth_rep=1;
+    const latest=researchRowsRef.current[researchRowsRef.current.length-1];
+    if(!latest.visible)return;
+    latest.ground_truth_rep=1;
     setMessage("Manual rep label added to the latest sample.");
   };
 
