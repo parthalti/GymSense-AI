@@ -72,13 +72,13 @@ def issue_action_token(db: Session, user: User, purpose: str) -> str:
 def send_action_email(user: User, raw_token: str, purpose: str) -> None:
     encoded = quote(raw_token, safe="")
     if purpose == VERIFY_PURPOSE:
-        link = f"{settings.app_base_url.rstrip('/')}/?verify={encoded}"
+        link = f"{settings.app_base_url.rstrip('/')}/#verify={encoded}"
         subject = "Verify your GymSense AI email"
         heading = "Verify your email"
         message = "Confirm your email address to activate your GymSense AI account."
         action = "Verify email"
     else:
-        link = f"{settings.app_base_url.rstrip('/')}/?reset={encoded}"
+        link = f"{settings.app_base_url.rstrip('/')}/#reset={encoded}"
         subject = "Reset your GymSense AI password"
         heading = "Reset your password"
         message = "Use this one-time link to choose a new GymSense AI password."
