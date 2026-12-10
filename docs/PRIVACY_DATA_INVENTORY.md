@@ -20,7 +20,7 @@ Each workout session is linked to its member. API ownership checks prevent a mem
 - The hosted Render configuration enables \`Secure\` and \`SameSite=None\` because the frontend and API are separate origins. Local development uses \`SameSite=Lax\`.
 - A separate CSRF token cookie and request header protect state-changing cookie-authenticated requests.
 - The access token expires after the configured 30 minutes by default. There is no refresh-token flow.
-- Registration and login are limited per IP using an in-process limiter. Its counters reset on process restart and are not shared across multiple instances.
+- Registration and login are limited using the client address observed by the API and an in-process limiter. Verify proxy forwarding of client addresses on Render; counters reset on process restart and are not shared across multiple instances.
 
 ## Camera and movement processing
 
