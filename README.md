@@ -62,6 +62,16 @@ The initial persistent backend foundation is in place. Computer-vision features,
 
 The backend loads the root `.env` file regardless of whether Uvicorn is launched from the repository root or `backend/`. The API requires an explicitly configured PostgreSQL connection. It does not silently fall back to an in-memory or temporary database.
 
+
+## Frontend setup
+1. Install Node.js 20+.
+2. Open a terminal in `frontend/`.
+3. Run `npm install`.
+4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`).
+5. Run `npm run dev` and open http://localhost:5173.
+
+The current frontend includes real registration/login, authenticated profile loading, workout session creation, manual exercise-record testing, and personal workout history. The camera/AI recognition panel is a clearly labelled integration placeholder; it does not claim to detect movement yet. Keep the backend running while using the frontend.
+
 ## Privacy and access control
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
 
