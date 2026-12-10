@@ -128,8 +128,8 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     const ctx=canvas.getContext("2d");canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.clearRect(0,0,canvas.width,canvas.height);
     if(pose.landmarks?.[0]){
       const pts=pose.landmarks[0], draw=new DrawingUtils(ctx);
-      draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#8d9bff",lineWidth:3});
-      draw.drawLandmarks(pts,{color:"#c4ccff",lineWidth:1,radius:3});
+      draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#d7ff3f",lineWidth:3});
+      draw.drawLandmarks(pts,{color:"#f1f0e8",lineWidth:1,radius:3});
       if(!pausedRef.current){
         const a=exerciseAngle(pts,exerciseRef.current);
         if(a>0){setAngleValue(Math.round(a));const down=exerciseRef.current==="Squat"?a<112:exerciseRef.current==="Push-up"?a<100:a<65;const up=exerciseRef.current==="Squat"?a>155:exerciseRef.current==="Push-up"?a>155:a>145;
@@ -179,7 +179,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
 
 function drawHand(ctx,landmarks,w,h){
   const chains=[[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20],[5,9,13,17]];
-  ctx.lineWidth=3;ctx.strokeStyle="#67e5c0";ctx.fillStyle="#d5fff2";
+  ctx.lineWidth=3;ctx.strokeStyle="#d7ff3f";ctx.fillStyle="#f1f0e8";
   for(const chain of chains){ctx.beginPath();chain.forEach((id,i)=>{const p=landmarks[id];if(i===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);});ctx.stroke();}
   for(const p of landmarks){ctx.beginPath();ctx.arc(p.x*w,p.y*h,4,0,Math.PI*2);ctx.fill();}
 }
