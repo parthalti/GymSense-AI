@@ -17,6 +17,8 @@ services:
         value: HS256
       - key: COOKIE_SECURE
         value: "true"
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "30"
       - key: CORS_ORIGINS
