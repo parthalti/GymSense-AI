@@ -1,4 +1,4 @@
-# GymSense AI — Production Deployment Guide
+# GymSense AI — Controlled Preview Deployment Guide
 
 This guide prepares the current application for a free-tier preview deployment. The checked-in `render.yaml` defines a Render static frontend and Docker API; Neon supplies PostgreSQL. This setup is for portfolio demos and controlled testing, not a reliable public production service. It contains no production credentials.
 
@@ -99,19 +99,22 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 - [ ] Database backup and restore procedure is understood.
 - [ ] Privacy notice, support contact, retention policy and terms are ready before opening access to the public.
 
-## Current limitations to resolve or accept before public launch
+## Security and privacy blockers — deployment gate
 
 - Rep estimates are experimental and have not been validated as a reliable coaching or medical feature.
 - The readiness endpoint verifies a basic PostgreSQL connection, but it is not a backup, restore, or full operational monitoring system.
-- No production monitoring, alerting, rate limiting, email verification, password reset or account deletion workflow is documented as implemented.
-- Public launch requires a privacy notice and clear handling of member account/workout records.
+- The browser currently stores the bearer token in `localStorage`. This is accessible to JavaScript running on the page; before public use, move authentication to a reviewed HttpOnly-cookie design with CSRF protection, or complete an equivalent security review and mitigation.
+- Application-level rate limiting for registration and login is not implemented. Do not expose open registration to an unrestricted audience until abuse controls are in place.
+- Email verification, password recovery and self-service account deletion are not implemented.
+- A privacy notice, named support contact, retention/deletion policy and terms have not been finalized. Do not publish placeholder legal text or collect sensitive personal information.
+- The frontend does not yet have a committed `package-lock.json`; npm dependency resolution is therefore not reproducible. Generate and commit a real lockfile, then switch CI and Render to `npm ci` before deployment.
 - Keep the research CSV export optional and adult-consent restricted; do not collect data from minors.
 
-## Free-tier limitations and launch boundary
+## Frontend response headers\n\nThe Render Blueprint now configures `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, a camera/microphone-restricted `Permissions-Policy`, HSTS, and cache rules for hashed assets and `index.html`. A strict Content Security Policy is intentionally not enabled yet: it must be tested against the real MediaPipe WASM/model loading flow and browser console first. Render supports custom static-site headers through the Blueprint; see the [Render static-site headers documentation](https://render.com/docs/static-site-headers).\n\n## Free-tier limitations and launch boundary
 
 - Render Free web services spin down after 15 minutes idle and take about a minute to start again. The first login/API request may appear delayed.
 - Render Free web services have ephemeral local filesystems and can restart at any time. Store durable app records only in PostgreSQL, never in container files.
-- Render Free compute is intended for hobby/testing use, not production. Keep this deployment to a controlled demo with test accounts and non-sensitive test data.
+- Render Free compute is intended for hobby/testing use, not production. Keep this deployment limited to a small, supervised preview with test accounts and non-sensitive test data. Because registration is currently open and the blockers above remain, do not deploy or share a public URL yet.
 - Neon Free currently includes 1 GB of storage and 100 CU-hours per project/month. Monitor usage and keep a separate export of any data you need to retain.
 - Free-tier limits and terms can change. Check provider dashboards before deployment and monitor usage; do not add a payment method or upgrade plan without reviewing the cost.
 - Before inviting the public, add and review a privacy notice, support contact, retention/deletion process, abuse controls and stronger operational monitoring. The current app does not document all of these as implemented.
