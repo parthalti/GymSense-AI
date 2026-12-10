@@ -83,14 +83,24 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     const url=URL.createObjectURL(blob);
     const anchor=document.createElement("a");
     anchor.href=url;
-    anchor.download="gymsense-anonymous-landmark-labels.csv";
+    anchor.download="gymsense-anonymous-angle-labels.csv";
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
     researchActiveRef.current=false;
     setResearchActive(false);
+    setAdultConsent(false);
     setMessage("Anonymous research CSV exported to this device. Nothing was uploaded.");
+  };
+
+  const discardResearchCapture=()=>{
+    researchActiveRef.current=false;
+    researchRowsRef.current=[];
+    setResearchActive(false);
+    setResearchCount(0);
+    setAdultConsent(false);
+    setMessage("Research capture discarded. No data was exported or uploaded.");
   };
   const stopCamera=useCallback(()=>{ cancelAnimationFrame(rafRef.current); if(streamRef.current)streamRef.current.getTracks().forEach(t=>t.stop()); streamRef.current=null; if(videoRef.current)videoRef.current.srcObject=null; poseRef.current?.close(); poseRef.current=null; handRef.current?.close(); handRef.current=null; setStatus("idle"); },[]);
   const finish=useCallback(async()=>{
@@ -244,7 +254,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         <div className="gesture-card-title"><ShieldCheck size={16}/> OPTIONAL RESEARCH EXPORT</div>
         <p>For consenting adults (18+) only. Captures joint-angle samples locally; no video, name, email, or account ID is included. Nothing is uploaded.</p>
         <label className="research-consent"><input type="checkbox" checked={adultConsent} disabled={researchActive} onChange={e=>setAdultConsent(e.target.checked)}/> I am 18 or older and consent to this local, anonymous research capture.</label>
-        {!researchActive ? <button className="outline-btn full" disabled={!adultConsent || status!=="running"} onClick={startResearchCapture}>Start local data capture</button> : <><div className="research-count">{researchCount} anonymous samples collected</div><button className="outline-btn full" onClick={markResearchRep}>Mark completed rep</button><button className="primary-btn full" onClick={exportResearchCapture}>Export CSV & stop capture</button></>}
+        {!researchActive ? <button className="outline-btn full" disabled={!adultConsent || status!=="running"} onClick={startResearchCapture}>Start local data capture</button> : <><div className="research-count">{researchCount} anonymous samples collected</div><button className="outline-btn full" onClick={markResearchRep}>Mark completed rep</button><button className="primary-btn full" onClick={exportResearchCapture}>Export CSV & stop capture</button><button className="voice-toggle" onClick={discardResearchCapture}>Discard capture</button></>}
         <small>Only export data from adult volunteers who have freely agreed. Review labels before using any samples for model evaluation.</small>
       </div>
       <div className="vision-actions">
