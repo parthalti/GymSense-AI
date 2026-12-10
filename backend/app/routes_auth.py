@@ -25,7 +25,7 @@ def set_auth_cookie(response: Response, user: User) -> None:
         max_age=COOKIE_MAX_AGE,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="none" if settings.cookie_secure else "lax",
+        samesite="lax",
         path="/api",
     )
 
