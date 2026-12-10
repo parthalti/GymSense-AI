@@ -97,7 +97,6 @@ class WorkoutApiTests(unittest.TestCase):
         self.assertEqual(registered.status_code, 201)
         self.assertNotIn("access_token", registered.json())
         self.assertNotIn("gs_access", registered.headers.get("set-cookie", "").lower())
-        self.assertIn("httponly", login.headers["set-cookie"].lower())
 
         current = self.client.get("/api/auth/me")
         self.assertEqual(current.status_code, 200)
@@ -109,6 +108,7 @@ class WorkoutApiTests(unittest.TestCase):
             json={"email": "MEMBER@example.com", "password": "a-long-test-password-123"},
         )
         self.assertEqual(login.status_code, 200)
+        self.assertIn("httponly", login.headers["set-cookie"].lower())
         self.assertEqual(login.json()["user"]["email"], "member@example.com")
         self.assertNotIn("access_token", login.json())
         signed_out = self.client.post("/api/auth/logout", headers=self.csrf_headers())
@@ -135,7 +135,7 @@ class WorkoutApiTests(unittest.TestCase):
         ).status_code, 403)
         self.assertTrue(self.mock_send_email.called)
         raw_token = self.mock_send_email.call_args.args[1]
-        verified = self.client.post("/api/auth/verify-email", json={"token": raw_token})
+        verified = self.client.post("/api/auth/verify-email", headers=self.csrf_headers(), json={"token": raw_token})
         self.assertEqual(verified.status_code, 200)
         self.assertEqual(verified.json()["status"], "verified")
         self.assertEqual(
@@ -156,12 +156,14 @@ class WorkoutApiTests(unittest.TestCase):
         self.mock_send_email.reset_mock()
         requested = self.client.post(
             "/api/auth/forgot-password",
+            headers=self.csrf_headers(),
             json={"email": "reset@example.com"},
         )
         self.assertEqual(requested.status_code, 202)
         raw_token = self.mock_send_email.call_args.args[1]
         reset = self.client.post(
             "/api/auth/reset-password",
+            headers=self.csrf_headers(),
             json={"token": raw_token, "password": "a-new-secure-password-456"},
         )
         self.assertEqual(reset.status_code, 200)
@@ -169,6 +171,7 @@ class WorkoutApiTests(unittest.TestCase):
         self.assertEqual(
             self.client.post(
                 "/api/auth/reset-password",
+                headers=self.csrf_headers(),
                 json={"token": raw_token, "password": "another-new-password-789"},
             ).status_code,
             400,
@@ -183,6 +186,7 @@ class WorkoutApiTests(unittest.TestCase):
     def test_forgot_password_response_does_not_disclose_unknown_email(self):
         response = self.client.post(
             "/api/auth/forgot-password",
+            headers=self.csrf_headers(),
             json={"email": "unknown@example.com"},
         )
         self.assertEqual(response.status_code, 202)
