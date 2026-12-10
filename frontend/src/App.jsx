@@ -34,6 +34,8 @@ function App() {
   const [auth, setAuth] = useState({ full_name: "", email: "", password: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [authNotice, setAuthNotice] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [sessions, setSessions] = useState([]);
   const [active, setActive] = useState("Overview");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -68,19 +70,82 @@ function App() {
     }
   }
 
-  useEffect(() => { if (token) loadDashboard(); }, [token, sessionVersion]);
+  useEffect(() => {
+    if (token) loadDashboard();
+  }, [token, sessionVersion]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const verificationToken = url.searchParams.get("verify");
+    const passwordToken = url.searchParams.get("reset");
+    if (verificationToken) {
+      url.searchParams.delete("verify");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      client.post("/api/auth/verify-email", { token: verificationToken })
+        .then(() => {
+          setAuthMode("login");
+          setAuthNotice("Email verified. You can now sign in.");
+        })
+        .catch(e => setError(e.response?.data?.detail || "This verification link is invalid or expired."));
+    } else if (passwordToken) {
+      url.searchParams.delete("reset");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      setResetToken(passwordToken);
+      setAuthMode("reset");
+      setAuthNotice("Choose a new password for your account.");
+    }
+  }, []);
 
   async function submitAuth(e) {
-    e.preventDefault(); setBusy(true); setError("");
+    e.preventDefault(); setBusy(true); setError(""); setAuthNotice("");
     try {
-      const path = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const payload = authMode === "login" ? { email: auth.email, password: auth.password } : auth;
       await refreshCsrf();
-      await client.post(path, payload);
-      setToken("cookie-session");
-      setSessionVersion(version => version + 1);
+      if (authMode === "register") {
+        await client.post("/api/auth/register", auth);
+        setAuthMode("verify");
+        setAuthNotice("Your account is created. Check your inbox for the verification link before signing in.");
+        setAuth(values => ({ ...values, password: "" }));
+      } else {
+        await client.post("/api/auth/login", { email: auth.email, password: auth.password });
+        setToken("cookie-session");
+        setSessionVersion(version => version + 1);
+      }
     } catch (e) {
       setError(e.response?.data?.detail?.[0]?.msg || e.response?.data?.detail || "Authentication failed. Please check your details.");
+    } finally { setBusy(false); }
+  }
+
+  async function requestPasswordReset(e) {
+    e.preventDefault(); setBusy(true); setError(""); setAuthNotice("");
+    try {
+      await client.post("/api/auth/forgot-password", { email: auth.email });
+      setAuthMode("login");
+      setAuthNotice("If an account exists for that email, a password reset link will arrive shortly.");
+    } catch {
+      setError("Could not submit the request. Please try again later.");
+    } finally { setBusy(false); }
+  }
+
+  async function resendVerification() {
+    setBusy(true); setError(""); setAuthNotice("");
+    try {
+      await client.post("/api/auth/resend-verification", { email: auth.email });
+      setAuthNotice("If the account needs verification, a fresh link will be sent.");
+    } catch {
+      setError("Email delivery is temporarily unavailable. Please try again later.");
+    } finally { setBusy(false); }
+  }
+
+  async function submitPasswordReset(e) {
+    e.preventDefault(); setBusy(true); setError(""); setAuthNotice("");
+    try {
+      await client.post("/api/auth/reset-password", { token: resetToken, password: auth.password });
+      setResetToken("");
+      setAuth(values => ({ ...values, password: "" }));
+      setAuthMode("login");
+      setAuthNotice("Password updated. Sign in with your new password.");
+    } catch (e) {
+      setError(e.response?.data?.detail || "This password reset link is invalid or expired.");
     } finally { setBusy(false); }
   }
 
