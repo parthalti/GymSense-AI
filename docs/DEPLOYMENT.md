@@ -101,6 +101,8 @@ The Render free tier does not provide the paid pre-deploy migration command, so 
 
 ## Security and privacy blockers — deployment gate
 
+See [the current data inventory](PRIVACY_DATA_INVENTORY.md) for the fields stored, browser authentication behavior, camera-processing boundaries and outstanding privacy decisions.
+
 - Rep estimates are experimental and have not been validated as a reliable coaching or medical feature.
 - The readiness endpoint verifies a basic PostgreSQL connection, but it is not a backup, restore, or full operational monitoring system.
 - Browser authentication now uses a short-lived `HttpOnly` cookie; the Render Blueprint enables `Secure` and `SameSite=None` for the separately hosted frontend/API origins, while local development uses `SameSite=Lax`. State-changing cookie-authenticated requests require a matching CSRF token and allowed Origin. A security review is still required before public use.
