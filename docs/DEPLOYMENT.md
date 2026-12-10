@@ -58,9 +58,9 @@ Do not use the local `.env` file in production. Never expose `DATABASE_URL` or `
 
 ## Resend transactional email setup
 
-1. Create a Resend account and add a domain you control.
+1. Resend's Terms require account users to be at least 18. Do not create or access a Resend account if you are under 18. If this integration is used, an adult who is legally responsible for the project must independently own and administer the provider account and verified sending domain.
 2. Add the DNS records Resend supplies, then trigger verification and wait until Resend reports the domain as verified. The API must not send from an unverified custom domain.
-3. Create a restricted sending API key for that verified domain. Add it to Render as `RESEND_API_KEY`; do not paste it into chat, GitHub, frontend variables, or source files.
+3. The adult account owner creates a restricted sending API key for the verified domain and enters it directly into Render as `RESEND_API_KEY`; do not paste it into chat, GitHub, frontend variables, or source files.
 4. Set `EMAIL_FROM_ADDRESS` to a sender on the verified domain, for example `GymSense AI <no-reply@your-domain.example>`.
 5. Confirm `APP_BASE_URL` matches the exact HTTPS URL Render assigned to the service. Email links carry their one-time tokens in URL fragments, not query strings.
 6. After deployment, test registration, email verification, password-reset delivery, expired-link rejection, single-use behavior, and sign-in after reset using a test account. Do not invite users until these checks pass.
