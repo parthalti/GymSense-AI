@@ -26,6 +26,12 @@ jobs:
         run: npm run build
       - name: Run frontend unit tests
         run: npm test
+      - name: Upload generated dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-package-lock
+          path: frontend/package-lock.json
+          if-no-files-found: error
 
   backend-tests:
     name: Backend migrations and API tests
