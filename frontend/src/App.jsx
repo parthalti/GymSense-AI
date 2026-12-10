@@ -9,11 +9,11 @@ import {
 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-const client = axios.create({ baseURL: API });
+let csrfToken = "";\nconst client = axios.create({ baseURL: API, withCredentials: true });\n\nasync function refreshCsrf() {\n  const { data } = await client.get("/api/auth/csrf");\n  csrfToken = data.csrf_token;\n}
 const cx = (...v) => v.filter(Boolean).join(" ");
 
 function App() {
-  const [token, setToken] = useState(() => localStorage.getItem("gs_token") || "");
+  const [token, setToken] = useState("cookie-session");
   const [user, setUser] = useState(null);
   const [authMode, setAuthMode] = useState("login");
   const [auth, setAuth] = useState({ full_name: "", email: "", password: "" });
@@ -40,7 +40,7 @@ function App() {
       setUser(me.data);
       setSessions(Array.isArray(history.data) ? history.data : []);
     } catch (e) {
-      if (e.response?.status === 401) logout();
+      if (e.response?.status === 401) clearAuth();
       else setError(e.response?.data?.detail || "Could not connect to the API. Check that the backend is running.");
     }
   }
