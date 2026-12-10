@@ -71,7 +71,7 @@ Browser authentication uses an HttpOnly cookie. Fetch `/api/auth/csrf` before st
 6. Start the API with `uvicorn app.main:app --reload`.
 7. Open http://127.0.0.1:8000/docs.
 
-The backend loads the root `.env` file regardless of whether Uvicorn is launched from the repository root or `backend/`. The API requires an explicitly configured PostgreSQL connection. It does not silently fall back to an in-memory or temporary database.
+The backend loads the root `.env` file regardless of whether Uvicorn is launched from the repository root or `backend/`. The API requires an explicitly configured PostgreSQL connection. It does not silently fall back to an in-memory or temporary database. To register and receive verification or password-reset emails locally, configure the Resend settings in `.env`; without them, registration cannot complete email delivery.
 
 ## Backend tests
 From `backend/`, run `python -m unittest discover -s tests`. API tests use an isolated in-memory SQLite database and do not touch your PostgreSQL data.
