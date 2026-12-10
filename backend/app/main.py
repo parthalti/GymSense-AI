@@ -29,7 +29,7 @@ app.add_middleware(
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/"):
-        if request.url.path not in {"/api/auth/login", "/api/auth/register"}:
+        if request.cookies.get("gs_access"):
             cookie_token = request.cookies.get("gs_csrf", "")
             header_token = request.headers.get("x-csrf-token", "")
             if not cookie_token or not header_token or not hmac.compare_digest(cookie_token, header_token):
