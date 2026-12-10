@@ -1,6 +1,7 @@
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from slowapi import Limiter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,6 +9,7 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
+from app.limiter import limiter
 from app.schemas import AuthResponse, LoginRequest, RegisterRequest, UserResponse
 from app.security import create_access_token, hash_password, verify_password
 
@@ -45,7 +47,8 @@ def issue_csrf_token(response: Response):
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
+@limiter.limit("5/hour")
+def register(request: Request, payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
     normalized_email = str(payload.email).lower()
     existing_user = db.scalar(select(User).where(User.email == normalized_email))
     if existing_user:
@@ -64,7 +67,8 @@ def register(payload: RegisterRequest, response: Response, db: Session = Depends
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def login(request: Request, payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
     normalized_email = str(payload.email).lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
     if user is None or not verify_password(payload.password, user.password_hash):
