@@ -55,4 +55,4 @@ class WorkoutSessionDetail(WorkoutSessionResponse):
 
 
 class WorkoutSessionSummary(WorkoutSessionResponse):
-    exercises: list[ExerciseRecordResponse] = []
+    exercises: list[ExerciseRecordResponse] = Field(default_factory=list)
