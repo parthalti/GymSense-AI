@@ -139,10 +139,13 @@ FastAPI's response middleware configures `X-Content-Type-Options`, `X-Frame-Opti
 - [ ] `render.yaml` has been reviewed before applying.
 - [ ] Neon connection string is stored only in Render's secret environment settings.
 - [ ] Render `CORS_ORIGINS` exactly matches the frontend HTTPS origin.
-- [ ] Frontend `VITE_API_URL` points to the API HTTPS origin.
 - [ ] API liveness (`/api/health`) and database readiness (`/api/health/ready`) respond after cold start.
-- [ ] Registration, login, profile and workout history work with test accounts.
+- [ ] Resend sender domain is verified and an adult account owner has configured the API key and sender address as Render secrets.
+- [ ] Verification and password-reset emails are delivered and tested with a test account.
+- [ ] Registration, verified login, logout, profile and workout history work with test accounts.
 - [ ] Cross-account access isolation is verified.
 - [ ] Camera permission and MediaPipe model loading work on the deployed HTTPS site.
 - [ ] No real sensitive personal data is entered into this free-tier demo.
 - [ ] CI passes for the exact deployed commit.
+- [ ] Database backup and restore has been tested.
+- [ ] Privacy notice, terms, support contact and retention policy have been reviewed before public access.
