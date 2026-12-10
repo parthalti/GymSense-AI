@@ -1,18 +1,51 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
-from app.schemas import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from app.schemas import AuthResponse, LoginRequest, RegisterRequest, UserResponse
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
+COOKIE_NAME = "gs_access"
+CSRF_COOKIE_NAME = "gs_csrf"
+COOKIE_MAX_AGE = settings.access_token_expire_minutes * 60
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def set_auth_cookie(response: Response, user: User) -> None:
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=create_access_token(str(user.id)),
+        max_age=COOKIE_MAX_AGE,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/api",
+    )
+
+
+@router.get("/csrf")
+def issue_csrf_token(response: Response):
+    token = secrets.token_urlsafe(32)
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=token,
+        max_age=COOKIE_MAX_AGE,
+        httponly=False,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/api",
+    )
+    return {"csrf_token": token}
+
+
+@router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
     normalized_email = str(payload.email).lower()
     existing_user = db.scalar(select(User).where(User.email == normalized_email))
     if existing_user:
@@ -26,16 +59,25 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
-    return TokenResponse(access_token=create_access_token(str(user.id)), user=UserResponse.model_validate(user))
+    set_auth_cookie(response, user)
+    return AuthResponse(user=UserResponse.model_validate(user))
 
 
-@router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+@router.post("/login", response_model=AuthResponse)
+def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
     normalized_email = str(payload.email).lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
     if user is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
-    return TokenResponse(access_token=create_access_token(str(user.id)), user=UserResponse.model_validate(user))
+    set_auth_cookie(response, user)
+    return AuthResponse(user=UserResponse.model_validate(user))
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(COOKIE_NAME, path="/api", secure=settings.cookie_secure, httponly=True, samesite="lax")
+    response.delete_cookie(CSRF_COOKIE_NAME, path="/api", secure=settings.cookie_secure, samesite="lax")
+    return {"status": "signed_out"}
 
 
 @router.get("/me", response_model=UserResponse)
