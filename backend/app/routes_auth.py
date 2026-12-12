@@ -130,6 +130,11 @@ def issue_csrf_token(response: Response):
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("10/hour")
 def register(request: Request, payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
+    if not settings.email_auth_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="New registrations are temporarily paused while email verification is being configured.",
+        )
     normalized_email = str(payload.email).lower()
     existing_user = db.scalar(select(User).where(User.email == normalized_email))
     if existing_user:
@@ -191,6 +196,8 @@ def verify_email(request: Request, payload: TokenRequest, response: Response, db
 @router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("5/hour")
 def resend_verification(request: Request, payload: EmailRequest, response: Response, db: Session = Depends(get_db)):
+    if not settings.email_auth_enabled:
+        return {"status": "If the account needs verification, an email will be sent."}
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is not None and not user.email_verified:
         raw_token = issue_action_token(db, user, VERIFY_PURPOSE)
@@ -205,6 +212,8 @@ def resend_verification(request: Request, payload: EmailRequest, response: Respo
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("5/hour")
 def forgot_password(request: Request, payload: EmailRequest, response: Response, db: Session = Depends(get_db)):
+    if not settings.email_auth_enabled:
+        return {"status": "If the account exists, a password reset email will be sent."}
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is not None:
         raw_token = issue_action_token(db, user, RESET_PURPOSE)
