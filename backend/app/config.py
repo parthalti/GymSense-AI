@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     email_from_address: str | None = None
     app_base_url: str = "http://localhost:5173"
     email_token_expire_minutes: int = 30
+    email_auth_enabled: bool = True
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
