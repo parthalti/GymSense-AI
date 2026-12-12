@@ -50,6 +50,7 @@ function App() {
   const [reps, setReps] = useState(10);
   const [notice, setNotice] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
 
   const api = useMemo(() => {
     const instance = axios.create({ baseURL: API, withCredentials: true });
@@ -79,6 +80,12 @@ function App() {
   useEffect(() => {
     if (token) loadDashboard();
   }, [token, sessionVersion]);
+
+  useEffect(() => {
+    client.get("/api/health")
+      .then(({ data }) => setRegistrationEnabled(Boolean(data.registration_enabled)))
+      .catch(() => setRegistrationEnabled(false));
+  }, []);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -209,7 +216,7 @@ function App() {
   const totalReps = sessions.reduce((sum, s) => sum + (s.exercises || []).reduce((n, x) => n + (x.reps || 0), 0), 0);
   const recent = sessions.slice(0, 5);
 
-  if (!token || !user) return <AuthScreen mode={authMode} setMode={setAuthMode} values={auth} setValues={setAuth} onSubmit={submitAuth} onForgot={requestPasswordReset} onReset={submitPasswordReset} onResend={resendVerification} busy={busy} error={error} notice={authNotice} />;
+  if (!token || !user) return <AuthScreen mode={authMode} setMode={setAuthMode} values={auth} setValues={setAuth} onSubmit={submitAuth} onForgot={requestPasswordReset} onReset={submitPasswordReset} onResend={resendVerification} busy={busy} error={error} notice={authNotice} registrationEnabled={registrationEnabled} />;
 
   return (
     <div className="app-shell">
@@ -314,10 +321,10 @@ function WorkoutPanel({onStart,onSave,show,exercise,setExercise,reps,setReps,ses
   return <section className="workout-layout"><div className="panel camera-panel"><div className="camera-placeholder"><div className="camera-glow"/><div className="camera-symbol"><Camera size={34}/></div><b>AI Workout Studio</b><span>Camera recognition is being integrated.</span><div className="camera-label"><i/> CAMERA MODULE · NOT CONNECTED</div></div><div className="camera-caption"><div><b>Live movement analysis</b><span>Camera processing will run locally in your browser.</span></div><span className="coming">IN DEVELOPMENT</span></div></div><div className="panel workout-controls"><div className="panel-heading"><div><h3>Session controls</h3><p>Manage your workout session</p></div><Dumbbell size={19}/></div><div className="session-box"><span>SESSION STATUS</span><b className={active?"active-text":""}>{active?"Active session":"No active session"}</b></div><button className="primary-btn full" onClick={onStart}><Plus size={17}/> Start new session</button><div className="divider-label">API TEST RECORD</div><label className="field-label">Exercise</label><select value={exercise} onChange={e=>setExercise(e.target.value)}><option>Squat</option><option>Push-up</option><option>Bicep curl</option></select><label className="field-label">Reps to save</label><input type="number" min="0" max="10000" value={reps} onChange={e=>setReps(e.target.value)}/><button className="outline-btn full" disabled={!active} onClick={onSave}><Check size={16}/> Save & finish session</button><p className="tiny-note">This manual control is for backend testing. It does not represent AI-detected repetitions.</p></div></section>;
 }
 
-function AuthScreen({mode,setMode,values,setValues,onSubmit,onForgot,onReset,onResend,busy,error,notice}) {
+function AuthScreen({mode,setMode,values,setValues,onSubmit,onForgot,onReset,onResend,busy,error,notice,registrationEnabled}) {
   const titles = {login:"Welcome back",register:"Create your account",forgot:"Reset your password",reset:"Choose a new password",verify:"Check your inbox"};
   const descriptions = {
-    login:"Sign in to continue your training journey.",
+    login: registrationEnabled ? "Sign in to continue your training journey." : "Sign-in is available for existing verified accounts. New registrations and password recovery are paused while email delivery is configured.",
     register:"Start building a smarter training routine.",
     forgot:"Enter your email. If an account exists, we'll send a reset link.",
     reset:"Choose a new password for your account.",
@@ -335,7 +342,7 @@ function AuthScreen({mode,setMode,values,setValues,onSubmit,onForgot,onReset,onR
         <button className="primary-btn auth-submit" disabled={busy}>{busy?"Please wait…":mode==="login"?"Sign in":mode==="register"?"Create account":mode==="forgot"?"Send reset link":"Update password"} <ArrowUpRight size={17}/></button>
       </form>}
     <div className="switch-auth">
-      {mode === "login" && <><button type="button" onClick={()=>setMode("forgot")}>Forgot password?</button><span> · New to GymSense AI? </span><button type="button" onClick={()=>setMode("register")}>Create account</button></>}
+      {mode === "login" && <>{registrationEnabled && <><button type="button" onClick={()=>setMode("forgot")}>Forgot password?</button><span> · New to GymSense AI? </span><button type="button" onClick={()=>setMode("register")}>Create account</button></>}</>}
       {mode === "register" && <>Already have an account? <button type="button" onClick={()=>setMode("login")}>Sign in</button></>}
       {(mode === "forgot" || mode === "reset") && <button type="button" onClick={()=>setMode("login")}>Back to sign in</button>}
     </div>
