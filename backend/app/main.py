@@ -64,7 +64,11 @@ async def add_security_headers(request: Request, call_next):
 @app.get("/api/health", tags=["health"])
 def health_check():
     """Liveness probe: confirms the API process is responding."""
-    return {"status": "ok", "service": "gymsense-ai-api"}
+    return {
+        "status": "ok",
+        "service": "gymsense-ai-api",
+        "registration_enabled": settings.email_auth_enabled,
+    }
 
 
 @app.get("/api/health/ready", tags=["health"])
