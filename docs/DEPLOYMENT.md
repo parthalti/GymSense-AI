@@ -56,9 +56,13 @@ Set these in the API host's secret/environment settings:
 
 Do not use the local `.env` file in production. Never expose `DATABASE_URL` or `JWT_SECRET_KEY` to the frontend. The frontend uses relative `/api/...` requests in the hosted same-origin build.
 
+## Zero-cost preview mode (email disabled)
+
+The Render Blueprint sets `EMAIL_AUTH_ENABLED=false` so the application can be deployed without purchasing a domain or configuring a transactional email provider. In this mode, the public site and health checks work, but new registrations are paused. Existing verified accounts can sign in; email resend and password-reset requests return privacy-preserving generic responses without sending messages. Do not advertise this preview as open registration or invite users to create accounts. To enable registration later, configure a verified sender with a supported email provider, set `EMAIL_AUTH_ENABLED=true`, and set the provider credentials and sender address as private Render environment variables. Verify registration, email verification, password reset, and sign-in end-to-end before enabling it.
+
 ## Resend transactional email setup
 
-1. Resend's Terms require account users to be at least 18. Do not create or access a Resend account if you are under 18. If this integration is used, an adult who is legally responsible for the project must independently own and administer the provider account and verified sending domain.
+1. Review Resend's current account, acceptable-use, and domain-verification requirements before creating or using an account. The sending domain must be one you control.
 2. Add the DNS records Resend supplies, then trigger verification and wait until Resend reports the domain as verified. The API must not send from an unverified custom domain.
 3. The adult account owner creates a restricted sending API key for the verified domain and enters it directly into Render as `RESEND_API_KEY`; do not paste it into chat, GitHub, frontend variables, or source files.
 4. Set `EMAIL_FROM_ADDRESS` to a sender on the verified domain, for example `GymSense AI <no-reply@your-domain.example>`.
