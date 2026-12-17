@@ -42,3 +42,17 @@ test("low-visibility landmarks are ignored", () => {
   const points = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0.1 }));
   assert.equal(exerciseMetric(points, "Squat"), 0);
 });
+
+test("metric prefers the side with clearer landmark visibility", () => {
+  const points = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 1 }));
+  // Left knee: approximately 90 degrees, but less certain landmarks.
+  points[23] = { x: 0, y: 0, visibility: 0.7 };
+  points[25] = { x: 0, y: 1, visibility: 0.7 };
+  points[27] = { x: 1, y: 1, visibility: 0.7 };
+  // Right knee: approximately 135 degrees with clearer landmarks.
+  points[24] = { x: 0, y: 0, visibility: 0.99 };
+  points[26] = { x: 1, y: 0, visibility: 0.99 };
+  points[28] = { x: 2, y: 1, visibility: 0.99 };
+  const value = exerciseMetric(points, "Squat");
+  assert.ok(Math.abs(value - 135) < 0.001);
+});
