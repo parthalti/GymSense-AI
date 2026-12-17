@@ -3,7 +3,7 @@ import { FilesetResolver, PoseLandmarker, HandLandmarker, DrawingUtils } from "@
 import { Activity, Camera, CameraOff, Check, CircleStop, Hand, LoaderCircle, Pause, Play, RefreshCw, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
 import { advanceRepCounter, createRepCounterState } from "../utils/repCounter.js";
 import { advanceHoldTimer } from "../utils/holdTimer.js";
-import { EXERCISE_CATEGORIES, EXERCISES, DEFAULT_EXERCISE, getExercise, exerciseMetric } from "../utils/exerciseCatalog.js";
+import { EXERCISE_CATEGORIES, EXERCISES, DEFAULT_EXERCISE, getExercise, exerciseMetric, exerciseMetricsBySide } from "../utils/exerciseCatalog.js";
 
 const VISION_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
@@ -24,9 +24,9 @@ function fingers(hand) {
 export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0), loopRef=useRef(null);
-  const repCounterRef=useRef(createRepCounterState()), angleHistoryRef=useRef([]), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
-  const repRef=useRef(0), repTotalsRef=useRef({}), holdElapsedRef=useRef(0), holdLastFrameRef=useRef(0), holdTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef(DEFAULT_EXERCISE), pausedRef=useRef(false);
-  const [exercise,setExercise]=useState(DEFAULT_EXERCISE), [reps,setReps]=useState(0);
+  const repCounterRef=useRef(createRepCounterState()), sideCounterRef=useRef({left:createRepCounterState(),right:createRepCounterState()}), sideHistoryRef=useRef({left:[],right:[]}), angleHistoryRef=useRef([]), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
+  const repRef=useRef(0), sideRepsRef=useRef({left:0,right:0}), repTotalsRef=useRef({}), holdElapsedRef=useRef(0), holdLastFrameRef=useRef(0), holdTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef(DEFAULT_EXERCISE), pausedRef=useRef(false);
+  const [exercise,setExercise]=useState(DEFAULT_EXERCISE), [reps,setReps]=useState(0), [sideReps,setSideReps]=useState({left:0,right:0});
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
   const [angleValue,setAngleValue]=useState(0), [holdSeconds,setHoldSeconds]=useState(0), [sessionId,setSessionId]=useState(null);
@@ -72,6 +72,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     setCameraError(""); setMessage("Requesting camera permission…");
     try {
       repTotalsRef.current={};
+      sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};
+      sideHistoryRef.current={left:[],right:[]};
+      setSideReps({left:0,right:0});sideRepsRef.current={left:0,right:0};
       holdTotalsRef.current={};
       holdElapsedRef.current=0;holdLastFrameRef.current=0;setHoldSeconds(0);
       finishSnapshotRef.current=null;
@@ -118,9 +121,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(now-gestureUiAt.current>90){gestureUiAt.current=now;setGestureProgress(progress);}
     if(progress<1 || now-gestureCooldown.current<1800)return;
     gestureCooldown.current=now;lastGesture.current="";setGestureCandidate("");setGestureProgress(1);
-    if(name==="palm"){pausedRef.current=true;holdLastFrameRef.current=0;repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
+    if(name==="palm"){pausedRef.current=true;holdLastFrameRef.current=0;repCounterRef.current=createRepCounterState();sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};sideHistoryRef.current={left:[],right:[]};angleHistoryRef.current=[];setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
     if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
-    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;holdTotalsRef.current[exerciseRef.current]=(holdTotalsRef.current[exerciseRef.current]||0)+Math.floor(holdElapsedRef.current/1000);holdElapsedRef.current=0;holdLastFrameRef.current=0;setHoldSeconds(0);const currentIndex=EXERCISES.findIndex(item=>item.name===exerciseRef.current);const next=EXERCISES[(currentIndex+1)%EXERCISES.length].name;exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
+    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;holdTotalsRef.current[exerciseRef.current]=(holdTotalsRef.current[exerciseRef.current]||0)+Math.floor(holdElapsedRef.current/1000);holdElapsedRef.current=0;holdLastFrameRef.current=0;setHoldSeconds(0);const currentIndex=EXERCISES.findIndex(item=>item.name===exerciseRef.current);const next=EXERCISES[(currentIndex+1)%EXERCISES.length].name;exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);setSideReps({left:0,right:0});sideRepsRef.current={left:0,right:0};sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};sideHistoryRef.current={left:[],right:[]};repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
     if(name==="fist"){setGesture("Fist · saving session");setMessage("Stop gesture detected. Saving your workout.");say("Saving workout.");void finish();}
   },[say,finish]);
 
@@ -159,14 +162,38 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         const sorted=[...angleHistoryRef.current].sort((a,b)=>a-b);
         const a=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
         if(a>0)setAngleValue(Math.round(a));
-        const {down,up}=getExercise(exerciseRef.current);
-        const result=advanceRepCounter(repCounterRef.current,a,now,{down,up},a>0);
-        repCounterRef.current=result.state;
-        if(result.counted){
-          repRef.current+=1;
-          setReps(repRef.current);
-          setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);
-          if(repRef.current%5===0)say(`${repRef.current} repetitions.`);
+        const {down,up,trackSides}=getExercise(exerciseRef.current);
+        if(trackSides){
+          const sideAngles=exerciseMetricsBySide(pts,exerciseRef.current);
+          const nextCounts={...sideRepsRef.current};
+          for(const side of ["left","right"]){
+            const angle=sideAngles[side];
+            const history=sideHistoryRef.current[side];
+            if(angle>0){history.push(angle);if(history.length>5)history.shift();}else history.length=0;
+            const samples=[...history].sort((x,y)=>x-y);
+            const filtered=samples.length?samples[Math.floor(samples.length/2)]:0;
+            const result=advanceRepCounter(sideCounterRef.current[side],filtered,now,{down,up},filtered>0);
+            sideCounterRef.current[side]=result.state;
+            if(result.counted)nextCounts[side]+=1;
+          }
+          if(nextCounts.left!==sideRepsRef.current.left||nextCounts.right!==sideRepsRef.current.right){
+            const gained=(nextCounts.left-sideRepsRef.current.left)+(nextCounts.right-sideRepsRef.current.right);
+            sideRepsRef.current=nextCounts;
+            repRef.current+=gained;
+            setSideReps(nextCounts);
+            setReps(repRef.current);
+            setMessage(`Side estimates · Left ${nextCounts.left}, Right ${nextCounts.right}. Counts are experimental.`);
+            if(repRef.current>0&&repRef.current%5===0)say(`${repRef.current} repetitions.`);
+          }
+        } else {
+          const result=advanceRepCounter(repCounterRef.current,a,now,{down,up},a>0);
+          repCounterRef.current=result.state;
+          if(result.counted){
+            repRef.current+=1;
+            setReps(repRef.current);
+            setMessage(`Rep ${repRef.current} counted. Keep movements controlled and comfortable.`);
+            if(repRef.current%5===0)say(`${repRef.current} repetitions.`);
+          }
         }
         }
       } else {
@@ -177,6 +204,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       // Clear the smoothing buffer too, so old angles cannot leak into the
       // next detected frame after the person returns to camera view.
       angleHistoryRef.current=[];
+      sideHistoryRef.current={left:[],right:[]};sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};
       holdLastFrameRef.current=0;
       setAngleValue(0);
       repCounterRef.current=advanceRepCounter(repCounterRef.current,0,now,{},false).state;
@@ -208,10 +236,11 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     <div className="panel vision-control-panel">
       <div className="panel-heading"><div><h3>Workout controls</h3><p>Pose + hand tracking · processed locally</p></div><Activity size={19}/></div>
       <label className="field-label">EXERCISE</label>
-      <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;angleHistoryRef.current=[];repCounterRef.current=createRepCounterState();holdElapsedRef.current=0;holdLastFrameRef.current=0;setHoldSeconds(0);setAngleValue(0);}}>{EXERCISE_CATEGORIES.map(group=><optgroup key={group.name} label={group.name}>{group.items.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</optgroup>)}</select>
+      <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;setSideReps({left:0,right:0});sideRepsRef.current={left:0,right:0};sideHistoryRef.current={left:[],right:[]};sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};angleHistoryRef.current=[];repCounterRef.current=createRepCounterState();holdElapsedRef.current=0;holdLastFrameRef.current=0;setHoldSeconds(0);setAngleValue(0);}}>{EXERCISE_CATEGORIES.map(group=><optgroup key={group.name} label={group.name}>{group.items.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</optgroup>)}</select>
       <div className="exercise-guidance"><b>{getExercise(exercise).view} camera view recommended</b><span>{getExercise(exercise).cue}</span><small>{getExercise(exercise).mode==="hold"?"Hold timing uses a rough joint-angle proxy and depends on camera visibility.":"Rep counting is experimental and depends on camera angle and visibility."}</small></div>
+      {getExercise(exercise).trackSides&&<div className="side-rep-split"><span>LEFT <b>{sideReps.left}</b></span><span>RIGHT <b>{sideReps.right}</b></span><small>Independent side estimates · experimental</small></div>}
       <div className="vision-metrics"><div><span>{getExercise(exercise).mode==="hold"?"VALID HOLD TIME":"REPETITIONS"}</span><b>{getExercise(exercise).mode==="hold"?holdSeconds+"s":reps}</b></div><div><span>JOINT ANGLE</span><b>{angleValue?angleValue+"°":"—"}</b></div></div>
-      <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":getExercise(exercise).mode==="hold"?(holdLastFrameRef.current?"In angle range":"Waiting for angle range"):repCounterRef.current.phase==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
+      <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":getExercise(exercise).trackSides?"Left / right tracked independently (experimental)":getExercise(exercise).mode==="hold"?(holdLastFrameRef.current?"In angle range":"Waiting for angle range"):repCounterRef.current.phase==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
       <div className="gesture-card"><div className="gesture-card-title"><Hand size={16}/> HAND GESTURES</div><div className="gesture-grid"><span>✋ Open palm <b>Pause</b></span><span>👍 Thumbs up <b>Resume</b></span><span>✌️ Victory <b>Next exercise</b></span><span>✊ Fist <b>Stop cue</b></span></div><small>Hold a gesture steadily; commands are debounced to reduce accidental triggers.</small><small className="gesture-current">Detected: {gesture}</small></div>
       <div className="vision-actions">
         {status==="running"?<><button className="outline-btn full" onClick={()=>{pausedRef.current=!pausedRef.current;if(pausedRef.current)holdLastFrameRef.current=0;setPaused(pausedRef.current);setMessage(pausedRef.current?"Workout paused.":"Workout resumed.");}}>{paused?<Play size={16}/>:<Pause size={16}/>} {paused?"Resume":"Pause"}</button><button className="primary-btn full" disabled={saving} onClick={finish}>{saving?<LoaderCircle className="spin" size={16}/>:<CircleStop size={16}/>} {saving?"Saving…":"Finish & save session"}</button></>:<button className="primary-btn full" onClick={start}><Camera size={17}/> Start camera & workout</button>}
