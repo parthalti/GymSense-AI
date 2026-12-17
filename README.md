@@ -2,7 +2,7 @@
 
 **Your AI-powered personal workout companion.**
 
-A multi-user workout platform using computer vision to recognize exercises, count repetitions, provide movement feedback, and control sessions with hand gestures. Every member has a private account and persistent workout history.
+A multi-user workout-tracking prototype using browser-based pose landmarks to estimate joint-angle movement cycles, timed holds, and neutral threshold cues for a selected exercise. It also supports hand-gesture session controls and private workout history. It does not automatically identify which exercise a person is performing.
 
 ## Product principles
 - Real member registration and login. No demo login or shared accounts.
@@ -10,7 +10,7 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 - Members can access only their own workout data. Browser sessions use HttpOnly cookies; state-changing requests require CSRF validation. Members can permanently delete their account and associated workout history after password confirmation.
 - Webcam processing is local by default; raw video is not uploaded or stored.
 - Analytics are calculated from saved records. New accounts show honest empty states, never fabricated activity.
-- Movement feedback is informational, not medical advice or a guarantee against injury.
+- Movement feedback is informational, not medical advice or a guarantee against injury. The app does not identify the selected exercise automatically or validate complete technique, load, equipment setup, balance, or safety.
 
 ## Current workout capabilities
 - Exercise selector with 36 catalogued movements across lower body, upper body, and core/conditioning.
@@ -87,7 +87,7 @@ From `backend/`, run `python -m unittest discover -s tests`. API tests use an is
 4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`). For local email-flow testing, configure Resend credentials and a sender address for a verified domain; never commit `.env`.
 5. Run `npm run dev` and open http://localhost:5173.
 
-The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses pre-trained MediaPipe Pose and Hand Landmarker models in the browser for local pose landmarks, angle-based rep estimates for squats, push-ups, and bicep curls, and debounced hand-gesture controls. These MediaPipe models are not fine-tuned on GymSense data. Rep estimates remain experimental and require evaluation against manually labelled examples. See [vision/README.md](vision/README.md) for consent, privacy, evaluation, and future training guidance. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
+The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses pre-trained MediaPipe Pose and Hand Landmarker models in the browser for local pose landmarks, experimental angle-cycle estimates across the 36-entry exercise catalog, timed-hold estimates for configured holds, and debounced hand-gesture controls. These MediaPipe models are not fine-tuned on GymSense data. Catalog entries share a small set of joint-angle proxies; they are not 36 separately trained or validated exercise models. Rep estimates remain experimental and require evaluation against manually labelled examples. See [vision/README.md](vision/README.md) for consent, privacy, evaluation, and future training guidance. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
 
 ## Privacy and access control
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
