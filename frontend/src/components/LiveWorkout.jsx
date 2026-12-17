@@ -122,7 +122,6 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(now-lastFrame.current<70){rafRef.current=requestAnimationFrame(loop);return;}
     lastFrame.current=now;
     const pose=poseRef.current.detectForVideo(video,now), hands=handRef.current.detectForVideo(video,now);
-    let sampleAngle=0, sampleVisible=false;
     const ctx=canvas.getContext("2d");canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.clearRect(0,0,canvas.width,canvas.height);
     if(pose.landmarks?.[0]){
       const pts=pose.landmarks[0], draw=new DrawingUtils(ctx);
@@ -133,8 +132,6 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         if(rawAngle>0){angleHistoryRef.current.push(rawAngle);if(angleHistoryRef.current.length>5)angleHistoryRef.current.shift();}else{angleHistoryRef.current=[];}
         const sorted=[...angleHistoryRef.current].sort((a,b)=>a-b);
         const a=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
-        sampleAngle=a;
-        sampleVisible=a>0;
         if(a>0)setAngleValue(Math.round(a));
         const {down,up}=getExercise(exerciseRef.current);
         const result=advanceRepCounter(repCounterRef.current,a,now,{down,up},a>0);
@@ -179,7 +176,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     <div className="panel vision-control-panel">
       <div className="panel-heading"><div><h3>Workout controls</h3><p>Pose + hand tracking · processed locally</p></div><Activity size={19}/></div>
       <label className="field-label">EXERCISE</label>
-      <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;angleHistoryRef.current=[];repCounterRef.current=createRepCounterState();}}>{EXERCISE_CATEGORIES.map(group=><optgroup key={group.name} label={group.name}>{group.items.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</optgroup>)}</select>
+      <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;angleHistoryRef.current=[];repCounterRef.current=createRepCounterState();setAngleValue(0);}}>{EXERCISE_CATEGORIES.map(group=><optgroup key={group.name} label={group.name}>{group.items.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</optgroup>)}</select>
       <div className="exercise-guidance"><b>{getExercise(exercise).view} camera view recommended</b><span>{getExercise(exercise).cue}</span><small>Rep counting is experimental and depends on camera angle and visibility.</small></div>
       <div className="vision-metrics"><div><span>REPETITIONS</span><b>{reps}</b></div><div><span>JOINT ANGLE</span><b>{angleValue?angleValue+"°":"—"}</b></div></div>
       <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":repCounterRef.current.phase==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
@@ -188,7 +185,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         {status==="running"?<><button className="outline-btn full" onClick={()=>{pausedRef.current=!pausedRef.current;setPaused(pausedRef.current);setMessage(pausedRef.current?"Workout paused.":"Workout resumed.");}}>{paused?<Play size={16}/>:<Pause size={16}/>} {paused?"Resume":"Pause"}</button><button className="primary-btn full" disabled={saving} onClick={finish}>{saving?<LoaderCircle className="spin" size={16}/>:<CircleStop size={16}/>} {saving?"Saving…":"Finish & save session"}</button></>:<button className="primary-btn full" onClick={start}><Camera size={17}/> Start camera & workout</button>}
         <button className="voice-toggle" onClick={()=>setVoice(!voice)}><Volume2 size={15}/>{voice?"Voice guidance on":"Voice guidance off"}</button>
       </div>
-      <div className="vision-disclaimer"><ShieldCheck size={15}/><span>Movement estimates are informational and may be inaccurate. Use a comfortable range of motion; stop if anything feels uncomfortable. Camera video is not stored or sent to the server. No camera video is stored or sent to the server.</span></div>
+      <div className="vision-disclaimer"><ShieldCheck size={15}/><span>Movement estimates are informational and may be inaccurate. Use a comfortable range of motion; stop if anything feels uncomfortable. Camera video is processed locally and is not stored or sent to the server.</span></div>
     </div>
   </section>;
 }
