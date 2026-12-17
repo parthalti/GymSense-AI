@@ -68,7 +68,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       finishSnapshotRef.current=null;
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
-      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];pausedRef.current=false;setPaused(false);
+      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];lastFrame.current=0;setAngleValue(0);pausedRef.current=false;setPaused(false);
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
       streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
       setStatus("loading");setMessage("Loading on-device pose and hand models…");
@@ -122,14 +122,14 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(now-lastFrame.current<70){rafRef.current=requestAnimationFrame(loop);return;}
     lastFrame.current=now;
     const pose=poseRef.current.detectForVideo(video,now), hands=handRef.current.detectForVideo(video,now);
-    const ctx=canvas.getContext("2d");canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}\n    const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);
     if(pose.landmarks?.[0]){
       const pts=pose.landmarks[0], draw=new DrawingUtils(ctx);
       draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#d7ff3f",lineWidth:3});
       draw.drawLandmarks(pts,{color:"#f1f0e8",lineWidth:1,radius:3});
       if(!pausedRef.current){
         const rawAngle=exerciseMetric(pts,exerciseRef.current);
-        if(rawAngle>0){angleHistoryRef.current.push(rawAngle);if(angleHistoryRef.current.length>5)angleHistoryRef.current.shift();}else{angleHistoryRef.current=[];}
+        if(rawAngle>0){angleHistoryRef.current.push(rawAngle);if(angleHistoryRef.current.length>5)angleHistoryRef.current.shift();}else{angleHistoryRef.current=[];setAngleValue(0);}
         const sorted=[...angleHistoryRef.current].sort((a,b)=>a-b);
         const a=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
         if(a>0)setAngleValue(Math.round(a));
