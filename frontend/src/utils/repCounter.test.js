@@ -40,6 +40,33 @@ test("tracking loss resets an incomplete cycle", () => {
   assert.equal(state.phase, "up");
 });
 
+
+test("a long camera frame gap cannot complete an in-progress repetition", () => {
+  let state = createRepCounterState();
+  state = step(state, 100, 0).state;
+  state = step(state, 100, 160).state;
+  assert.equal(state.phase, "down");
+
+  let result = step(state, 165, 500);
+  state = result.state;
+  assert.equal(result.counted, false);
+  assert.equal(state.phase, "up");
+
+  result = step(state, 165, 660);
+  assert.equal(result.counted, false);
+  assert.equal(state.phase, "up");
+});
+
+test("a long gap restarts threshold debounce instead of reusing stale samples", () => {
+  let state = createRepCounterState();
+  state = step(state, 100, 0).state;
+  state = step(state, 100, 250).state;
+  assert.equal(state.phase, "up");
+  assert.equal(state.candidateSince, 250);
+  state = step(state, 100, 410).state;
+  assert.equal(state.phase, "down");
+});
+
 test("a completed rep cannot be counted repeatedly while held up", () => {
   let state = createRepCounterState();
   state = step(state, 100, 0).state;
