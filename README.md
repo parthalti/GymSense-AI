@@ -31,8 +31,8 @@ The 36 entries are not 36 validated exercise-recognition models. They share a sm
 - PostgreSQL: persistent multi-user database.
 
 ## Backend currently implemented
-- Member registration with mandatory email verification, login, password recovery, and authenticated member profile.
-- Resend transactional email through its HTTPS API; one-time verification and reset tokens are stored only as SHA-256 hashes, expire after 30 minutes, and are single-use.
+- Member registration, login, password recovery, and authenticated member profiles. Email verification is controlled by `EMAIL_AUTH_ENABLED`.
+- When email authentication is enabled, Resend transactional email sends verification and password-reset links; one-time tokens are stored only as SHA-256 hashes, expire after 30 minutes, and are single-use.
 - Password reset increments the account authentication version, revoking existing sessions.
 - Argon2 password hashing, short-lived HttpOnly browser session cookies, CSRF and Origin checks, and JWT validation. Registration and login are rate-limited per IP for preview use.
 - Start a workout session, record exercises/reps, finish a session, and list/view personal history.
@@ -61,7 +61,7 @@ The 36 entries are not 36 validated exercise-recognition models. They share a sm
 | POST | /api/sessions/{session_id}/exercises | Save exercise name and rep count |
 | POST | /api/sessions/{session_id}/finish | Finish and persist session duration |
 
-Browser authentication uses an HttpOnly cookie. Fetch `/api/auth/csrf` before state-changing browser requests and send the returned token in `X-CSRF-Token`. Registration sends a verification email and does not create a signed-in session until the address is verified. Login does not expose the session token to JavaScript.
+Browser authentication uses an HttpOnly cookie. Fetch `/api/auth/csrf` before state-changing browser requests and send the returned token in `X-CSRF-Token`. With `EMAIL_AUTH_ENABLED=true`, registration requires email verification before sign-in and password-reset emails are available. With it set to `false`, new accounts are immediately verified and signed in, while email verification and email-based password recovery are disabled. The hosted Render preview was checked on 17 December 2026 and currently reports email verification disabled. Configure a working transactional email provider before enabling the email flow. Login does not expose the session token to JavaScript.
 
 ## Local setup
 1. Install Python 3.11+ and PostgreSQL.
