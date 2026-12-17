@@ -291,6 +291,8 @@ function App() {
 function Stat({icon:Icon,label,value,foot}) { return <div className="stat-card"><div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={17}/></div></div><strong>{value}</strong><small>{foot}</small></div>; }
 
 function ProgressView({ sessions }) {
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyFilter, setHistoryFilter] = useState("all");
   const valid = sessions.filter(s => s.status === "finished" || (s.exercises || []).length);
   const totalReps = valid.reduce((sum,s) => sum + (s.exercises || []).reduce((n,x) => n + (Number(x.reps) || 0),0),0);
   const totalHoldSeconds = valid.reduce((sum,s) => sum + (s.exercises || []).reduce((n,x) => n + (Number(x.duration_seconds) || 0),0),0);
@@ -312,7 +314,21 @@ function ProgressView({ sessions }) {
   valid.forEach(s => (s.exercises || []).forEach(x => { const seconds=Number(x.duration_seconds)||0; if(seconds>0){const name=x.exercise_name||"Other";holdMap[name]=(holdMap[name]||0)+seconds;} }));
   const holdSplit = Object.entries(holdMap).map(([name,value])=>({name,value}));
   const palette = ["#d7ff3f","#a8b59a","#778078","#e7e5da","#59635a"];
-  const bestDay = [...days].sort((a,b)=>b.reps-a.reps)[0];
+  const now = new Date();
+  const startThisWeek = new Date(now); startThisWeek.setHours(0,0,0,0); startThisWeek.setDate(startThisWeek.getDate()-6);
+  const startPreviousWeek = new Date(startThisWeek); startPreviousWeek.setDate(startPreviousWeek.getDate()-7);
+  const inRange = (s,start,end) => { const d=new Date(s.started_at); return d>=start && d<end; };
+  const thisWeek = valid.filter(s=>inRange(s,startThisWeek,new Date(now.getTime()+1)));
+  const previousWeek = valid.filter(s=>inRange(s,startPreviousWeek,startThisWeek));
+  const weekReps = list => list.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.reps)||0),0),0);
+  const weekHolds = list => list.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.duration_seconds)||0),0),0);
+  const deltaLabel = (current,previous) => previous===0 ? (current>0?"+100% (from zero)":"No change") : `${current>=previous?"+":""}${Math.round((current-previous)/previous*100)}%`;
+  const filteredHistory = valid.filter(s => {
+    const exercises=s.exercises||[];
+    const matchesQuery = !historyQuery || exercises.some(x=>(x.exercise_name||"").toLowerCase().includes(historyQuery.toLowerCase()));
+    const matchesFilter = historyFilter==="all" || (historyFilter==="reps" && exercises.some(x=>(Number(x.reps)||0)>0)) || (historyFilter==="holds" && exercises.some(x=>(Number(x.duration_seconds)||0)>0));
+    return matchesQuery && matchesFilter;
+  });
   return <section className="progress-page">
     <div className="progress-intro"><div><div className="eyebrow"><TrendingUp size={14}/> YOUR TRAINING DATA</div><h2>Progress, <span>in motion.</span></h2><p className="muted">A clear view of sessions, repetitions, and timed holds saved to your account.</p></div><div className="progress-stamp">GS / DATA LOG</div></div>
     <div className="progress-kpis">
@@ -320,6 +336,15 @@ function ProgressView({ sessions }) {
       <div className="progress-kpi accent-kpi"><span>TOTAL REPS</span><b>{totalReps.toLocaleString()}</b><small>Across recorded exercises</small></div>
       <div className="progress-kpi"><span>EXERCISES TRACKED</span><b>{split.length}</b><small>Distinct exercise types</small></div>
       <div className="progress-kpi"><span>TOTAL HOLD TIME</span><b>{formatHoldTime(totalHoldSeconds)}</b><small>Time inside experimental pose ranges</small></div>
+    </div>
+    <div className="panel progress-week-insights" style={{padding:"20px",marginBottom:18}}>
+      <div className="panel-heading"><div><h3>Weekly snapshot</h3><p>Last 7 days compared with the 7 days before that</p></div><span className="chart-unit">ACTIVITY COMPARISON</span></div>
+      <div className="progress-kpis" style={{marginBottom:0}}>
+        <div className="progress-kpi"><span>WORKOUTS</span><b>{thisWeek.length}</b><small>{deltaLabel(thisWeek.length,previousWeek.length)} vs previous week</small></div>
+        <div className="progress-kpi"><span>REPS</span><b>{weekReps(thisWeek).toLocaleString()}</b><small>{deltaLabel(weekReps(thisWeek),weekReps(previousWeek))} vs previous week</small></div>
+        <div className="progress-kpi"><span>HOLD TIME</span><b>{formatHoldTime(weekHolds(thisWeek))}</b><small>{deltaLabel(weekHolds(thisWeek),weekHolds(previousWeek))} vs previous week</small></div>
+      </div>
+      <p className="muted" style={{fontSize:12,marginTop:14}}>Descriptive summaries of saved records only — not a training recommendation or a measure of exercise quality.</p>
     </div>
     <div className="progress-charts">
       <div className="panel progress-chart-panel"><div className="panel-heading"><div><h3>Weekly activity</h3><p>Repetitions from your last seven days</p></div><span className="chart-unit">REPS / DAY</span></div>
@@ -337,8 +362,12 @@ function ProgressView({ sessions }) {
         {holdSplit.length ? <div className="hold-breakdown-list">{holdSplit.sort((x,y)=>y.value-x.value).map(x=><div className="hold-breakdown-row" key={x.name}><span>{x.name}</span><b>{formatHoldTime(x.value)}</b><div><i style={{width:`${Math.max(4,x.value/Math.max(...holdSplit.map(item=>item.value))*100)}%`}}/></div></div>)}</div> : <div className="chart-empty"><Clock3 size={25}/><b>No timed exercise records yet.</b><span>Time-based exercise records will appear here.</span></div>}
       </div>
     </div>
-    <div className="panel progress-history"><div className="panel-heading"><div><h3>Session archive</h3><p>Your saved training log</p></div><span className="chart-unit">{valid.length} RECORDS</span></div>
-      {valid.length ? <div className="archive-list">{valid.map(s=><div className="archive-row" key={s.id}><div className="archive-date"><b>{new Date(s.started_at).toLocaleDateString("en-US",{day:"2-digit"})}</b><span>{new Date(s.started_at).toLocaleDateString("en-US",{month:"short",year:"numeric"})}</span></div><div className="archive-info"><b>Training session</b><span>{(s.exercises||[]).map(x=>x.exercise_name).filter(Boolean).join(" / ") || "No exercise details"}</span></div><div className="archive-total"><b>{(s.exercises||[]).reduce((n,x)=>n+(Number(x.reps)||0),0)} reps</b><span>{formatHoldTime((s.exercises||[]).reduce((n,x)=>n+(Number(x.duration_seconds)||0),0))} HOLD</span></div><span className="archive-status">{s.status}</span></div>)}</div> : <div className="archive-empty">Your completed workouts will be stored here automatically.</div>}
+    <div className="panel progress-history"><div className="panel-heading"><div><h3>Session archive</h3><p>Search and filter your saved training log</p></div><span className="chart-unit">{filteredHistory.length} / {valid.length} RECORDS</span></div>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",margin:"0 0 16px"}}>
+        <input aria-label="Search exercise history" placeholder="Search exercise name…" value={historyQuery} onChange={e=>setHistoryQuery(e.target.value)} style={{flex:"1 1 220px",minWidth:0}}/>
+        <select aria-label="Filter workout history" value={historyFilter} onChange={e=>setHistoryFilter(e.target.value)} style={{flex:"0 1 180px"}}><option value="all">All records</option><option value="reps">Rep exercises</option><option value="holds">Timed holds</option></select>
+      </div>
+      {filteredHistory.length ? <div className="archive-list">{filteredHistory.map(s=><div className="archive-row" key={s.id}><div className="archive-date"><b>{new Date(s.started_at).toLocaleDateString("en-US",{day:"2-digit"})}</b><span>{new Date(s.started_at).toLocaleDateString("en-US",{month:"short",year:"numeric"})}</span></div><div className="archive-info"><b>Training session</b><span>{(s.exercises||[]).map(x=>x.exercise_name).filter(Boolean).join(" / ") || "No exercise details"}</span></div><div className="archive-total"><b>{(s.exercises||[]).reduce((n,x)=>n+(Number(x.reps)||0),0)} reps</b><span>{formatHoldTime((s.exercises||[]).reduce((n,x)=>n+(Number(x.duration_seconds)||0),0))} HOLD</span></div><span className="archive-status">{s.status}</span></div>)}</div> : <div className="archive-empty">Your completed workouts will be stored here automatically.</div>}
     </div>
   </section>;
 }
