@@ -2,33 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FilesetResolver, PoseLandmarker, HandLandmarker, DrawingUtils } from "@mediapipe/tasks-vision";
 import { Activity, Camera, CameraOff, Check, CircleStop, Hand, LoaderCircle, Pause, Play, RefreshCw, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
 import { advanceRepCounter, createRepCounterState } from "../utils/repCounter.js";
+import { EXERCISE_CATEGORIES, EXERCISES, DEFAULT_EXERCISE, getExercise, exerciseMetric } from "../utils/exerciseCatalog.js";
 
 const VISION_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const EXERCISES = ["Squat", "Push-up", "Bicep curl"];
 
-function angle(a,b,c) {
-  if (!a || !b || !c) return 0;
-  const r = Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x);
-  let d=Math.abs(r*180/Math.PI); return d>180?360-d:d;
-}
-function visible(points, ids) { return ids.every(i=>points[i] && (points[i].visibility ?? 1)>.45); }
-function exerciseAngle(points, name) {
-  if(name==="Squat") {
-    const left=angle(points[23],points[25],points[27]), right=angle(points[24],points[26],points[28]);
-    const valid = [left,right].filter((v,i)=>visible(points,i===0?[23,25,27]:[24,26,28]));
-    return valid.length ? valid.reduce((sum,value)=>sum+value,0)/valid.length : 0;
-  }
-  if(name==="Push-up") {
-    const left=angle(points[11],points[13],points[15]), right=angle(points[12],points[14],points[16]);
-    const valid = [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16]));
-  return valid.length ? valid.reduce((sum,value)=>sum+value,0)/valid.length : 0;
-  }
-  const left=angle(points[11],points[13],points[15]), right=angle(points[12],points[14],points[16]);
-  const valid = [left,right].filter((v,i)=>visible(points,i===0?[11,13,15]:[12,14,16]));
-  return valid.length ? valid.reduce((sum,value)=>sum+value,0)/valid.length : 0;
-}
 function fingers(hand) {
   const tip=[8,12,16,20], pip=[6,10,14,18];
   const extended=tip.map((t,i)=>hand[t].y < hand[pip[i]].y);
@@ -44,65 +23,16 @@ function fingers(hand) {
 export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0), loopRef=useRef(null);
-  const repCounterRef=useRef(createRepCounterState()), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
-  const repRef=useRef(0), repTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef("Squat"), pausedRef=useRef(false);
-  const [exercise,setExercise]=useState("Squat"), [reps,setReps]=useState(0);
+  const repCounterRef=useRef(createRepCounterState()), angleHistoryRef=useRef([]), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
+  const repRef=useRef(0), repTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef(DEFAULT_EXERCISE), pausedRef=useRef(false);
+  const [exercise,setExercise]=useState(DEFAULT_EXERCISE), [reps,setReps]=useState(0);
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
   const [angleValue,setAngleValue]=useState(0), [sessionId,setSessionId]=useState(null);
   const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true);
-  const [adultConsent,setAdultConsent]=useState(false), [researchActive,setResearchActive]=useState(false), [researchCount,setResearchCount]=useState(0);
-  const researchActiveRef=useRef(false), researchRowsRef=useRef([]), researchSessionRef=useRef(""), researchStartedAtRef=useRef(0), researchLastSampleAtRef=useRef(0);
 
   const say=useCallback((words)=>{ if(!voice || !("speechSynthesis" in window))return; window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(words)); },[voice]);
 
-  const startResearchCapture=()=>{
-    if(!adultConsent || status!=="running")return;
-    researchRowsRef.current=[];
-    researchSessionRef.current=crypto.randomUUID();
-    researchStartedAtRef.current=performance.now();
-    researchLastSampleAtRef.current=0;
-    researchActiveRef.current=true;
-    setResearchCount(0);
-    setResearchActive(true);
-    setMessage("Optional local research capture enabled. Only joint-angle samples are collected.");
-  };
-
-  const markResearchRep=()=>{
-    if(!researchActiveRef.current || !researchRowsRef.current.length)return;
-    const latest=researchRowsRef.current[researchRowsRef.current.length-1];
-    if(!latest.visible)return;
-    latest.ground_truth_rep=1;
-    setMessage("Manual rep label added to the latest sample.");
-  };
-
-  const exportResearchCapture=()=>{
-    if(!researchRowsRef.current.length)return;
-    const columns=["session_id","exercise","timestamp","angle","visible","ground_truth_rep"];
-    const csv=[columns.join(","),...researchRowsRef.current.map(row=>columns.map(key=>String(row[key] ?? "")).join(","))].join("\n");
-    const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
-    const url=URL.createObjectURL(blob);
-    const anchor=document.createElement("a");
-    anchor.href=url;
-    anchor.download="gymsense-anonymous-angle-labels.csv";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    researchActiveRef.current=false;
-    setResearchActive(false);
-    setAdultConsent(false);
-    setMessage("Anonymous research CSV exported to this device. Nothing was uploaded.");
-  };
-
-  const discardResearchCapture=()=>{
-    researchActiveRef.current=false;
-    researchRowsRef.current=[];
-    setResearchActive(false);
-    setResearchCount(0);
-    setAdultConsent(false);
-    setMessage("Research capture discarded. No data was exported or uploaded.");
-  };
   const stopCamera=useCallback(()=>{ cancelAnimationFrame(rafRef.current); if(streamRef.current)streamRef.current.getTracks().forEach(t=>t.stop()); streamRef.current=null; if(videoRef.current)videoRef.current.srcObject=null; poseRef.current?.close(); poseRef.current=null; handRef.current?.close(); handRef.current=null; setStatus("idle"); },[]);
   const finish=useCallback(async()=>{
     if(!sessionRef.current || saving)return;
@@ -138,7 +68,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       finishSnapshotRef.current=null;
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
-      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();pausedRef.current=false;setPaused(false);
+      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];pausedRef.current=false;setPaused(false);
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
       streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
       setStatus("loading");setMessage("Loading on-device pose and hand models…");
@@ -179,9 +109,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(now-gestureUiAt.current>90){gestureUiAt.current=now;setGestureProgress(progress);}
     if(progress<1 || now-gestureCooldown.current<1800)return;
     gestureCooldown.current=now;lastGesture.current="";setGestureCandidate("");setGestureProgress(1);
-    if(name==="palm"){pausedRef.current=true;repCounterRef.current=createRepCounterState();setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
+    if(name==="palm"){pausedRef.current=true;repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];setPaused(true);setGesture("Open palm · paused");setMessage("Workout paused by hand gesture.");say("Paused.");}
     if(name==="thumb"){pausedRef.current=false;setPaused(false);setGesture("Thumbs up · resumed");setMessage("Workout resumed.");say("Resumed.");}
-    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const next=EXERCISES[(EXERCISES.indexOf(exerciseRef.current)+1)%EXERCISES.length];exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
+    if(name==="victory"){repTotalsRef.current[exerciseRef.current]=(repTotalsRef.current[exerciseRef.current]||0)+repRef.current;const currentIndex=EXERCISES.findIndex(item=>item.name===exerciseRef.current);const next=EXERCISES[(currentIndex+1)%EXERCISES.length].name;exerciseRef.current=next;setExercise(next);repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];setGesture("Victory · next exercise");setMessage(`Switched to ${next}. Previous exercise reps will be saved when you finish.`);say(next);}
     if(name==="fist"){setGesture("Fist · saving session");setMessage("Stop gesture detected. Saving your workout.");say("Saving workout.");void finish();}
   },[say,finish]);
 
@@ -199,12 +129,15 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#d7ff3f",lineWidth:3});
       draw.drawLandmarks(pts,{color:"#f1f0e8",lineWidth:1,radius:3});
       if(!pausedRef.current){
-        const a=exerciseAngle(pts,exerciseRef.current);
+        const rawAngle=exerciseMetric(pts,exerciseRef.current);
+        if(rawAngle>0){angleHistoryRef.current.push(rawAngle);if(angleHistoryRef.current.length>5)angleHistoryRef.current.shift();}else{angleHistoryRef.current=[];}
+        const sorted=[...angleHistoryRef.current].sort((a,b)=>a-b);
+        const a=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
         sampleAngle=a;
         sampleVisible=a>0;
         if(a>0)setAngleValue(Math.round(a));
-        const thresholds=exerciseRef.current==="Squat"?{down:112,up:155}:exerciseRef.current==="Push-up"?{down:100,up:155}:{down:65,up:145};
-        const result=advanceRepCounter(repCounterRef.current,a,now,thresholds,a>0);
+        const {down,up}=getExercise(exerciseRef.current);
+        const result=advanceRepCounter(repCounterRef.current,a,now,{down,up},a>0);
         repCounterRef.current=result.state;
         if(result.counted){
           repRef.current+=1;
@@ -218,18 +151,6 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     } else {
       // Require a fresh, fully observed movement cycle after tracking loss.
       repCounterRef.current=advanceRepCounter(repCounterRef.current,0,now,{},false).state;
-    }
-    if(researchActiveRef.current && !pausedRef.current && now-researchLastSampleAtRef.current>=250){
-      researchLastSampleAtRef.current=now;
-      researchRowsRef.current.push({
-        session_id:researchSessionRef.current,
-        exercise:exerciseRef.current,
-        timestamp:((now-researchStartedAtRef.current)/1000).toFixed(3),
-        angle:sampleAngle.toFixed(2),
-        visible:sampleVisible?1:0,
-        ground_truth_rep:0,
-      });
-      setResearchCount(researchRowsRef.current.length);
     }
     if(hands.landmarks?.[0]){
       const hand=hands.landmarks[0];drawHand(ctx,hand,canvas.width,canvas.height);
@@ -258,22 +179,16 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     <div className="panel vision-control-panel">
       <div className="panel-heading"><div><h3>Workout controls</h3><p>Pose + hand tracking · processed locally</p></div><Activity size={19}/></div>
       <label className="field-label">EXERCISE</label>
-      <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;}}>{EXERCISES.map(x=><option key={x}>{x}</option>)}</select>
+      <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;angleHistoryRef.current=[];repCounterRef.current=createRepCounterState();}}>{EXERCISE_CATEGORIES.map(group=><optgroup key={group.name} label={group.name}>{group.items.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</optgroup>)}</select>
+      <div className="exercise-guidance"><b>{getExercise(exercise).view} camera view recommended</b><span>{getExercise(exercise).cue}</span><small>Rep counting is experimental and depends on camera angle and visibility.</small></div>
       <div className="vision-metrics"><div><span>REPETITIONS</span><b>{reps}</b></div><div><span>JOINT ANGLE</span><b>{angleValue?angleValue+"°":"—"}</b></div></div>
       <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":repCounterRef.current.phase==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
       <div className="gesture-card"><div className="gesture-card-title"><Hand size={16}/> HAND GESTURES</div><div className="gesture-grid"><span>✋ Open palm <b>Pause</b></span><span>👍 Thumbs up <b>Resume</b></span><span>✌️ Victory <b>Next exercise</b></span><span>✊ Fist <b>Stop cue</b></span></div><small>Hold a gesture steadily; commands are debounced to reduce accidental triggers.</small><small className="gesture-current">Detected: {gesture}</small></div>
-      <div className="research-capture-card">
-        <div className="gesture-card-title"><ShieldCheck size={16}/> OPTIONAL RESEARCH EXPORT</div>
-        <p>For consenting adults (18+) only. Captures joint-angle samples locally; no video, name, email, or account ID is included. Nothing is uploaded.</p>
-        <label className="research-consent"><input type="checkbox" checked={adultConsent} disabled={researchActive} onChange={e=>setAdultConsent(e.target.checked)}/> I am 18 or older and consent to this local, anonymous research capture.</label>
-        {!researchActive ? <button className="outline-btn full" disabled={!adultConsent || status!=="running"} onClick={startResearchCapture}>Start local data capture</button> : <><div className="research-count">{researchCount} anonymous samples collected</div><button className="outline-btn full" onClick={markResearchRep}>Mark completed rep</button><button className="primary-btn full" onClick={exportResearchCapture}>Export CSV & stop capture</button><button className="voice-toggle" onClick={discardResearchCapture}>Discard capture</button></>}
-        <small>Only export data from adult volunteers who have freely agreed. Review labels before using any samples for model evaluation.</small>
-      </div>
       <div className="vision-actions">
         {status==="running"?<><button className="outline-btn full" onClick={()=>{pausedRef.current=!pausedRef.current;setPaused(pausedRef.current);setMessage(pausedRef.current?"Workout paused.":"Workout resumed.");}}>{paused?<Play size={16}/>:<Pause size={16}/>} {paused?"Resume":"Pause"}</button><button className="primary-btn full" disabled={saving} onClick={finish}>{saving?<LoaderCircle className="spin" size={16}/>:<CircleStop size={16}/>} {saving?"Saving…":"Finish & save session"}</button></>:<button className="primary-btn full" onClick={start}><Camera size={17}/> Start camera & workout</button>}
         <button className="voice-toggle" onClick={()=>setVoice(!voice)}><Volume2 size={15}/>{voice?"Voice guidance on":"Voice guidance off"}</button>
       </div>
-      <div className="vision-disclaimer"><ShieldCheck size={15}/><span>Movement estimates are informational and may be inaccurate. Use a comfortable range of motion; stop if anything feels uncomfortable. Camera video is not stored or sent to the server. Research export is optional, adult-only, and local to this browser.</span></div>
+      <div className="vision-disclaimer"><ShieldCheck size={15}/><span>Movement estimates are informational and may be inaccurate. Use a comfortable range of motion; stop if anything feels uncomfortable. Camera video is not stored or sent to the server. No camera video is stored or sent to the server.</span></div>
     </div>
   </section>;
 }
