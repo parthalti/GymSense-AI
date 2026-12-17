@@ -4,6 +4,7 @@ import { Activity, Camera, CameraOff, Check, CircleStop, Hand, LoaderCircle, Pau
 import { advanceRepCounter, createRepCounterState } from "../utils/repCounter.js";
 import { advanceHoldTimer } from "../utils/holdTimer.js";
 import { assessPoseVisibility } from "../utils/trackingQuality.js";
+import { getAngleCue } from "../utils/movementCue.js";
 import { EXERCISE_CATEGORIES, EXERCISES, DEFAULT_EXERCISE, getExercise, exerciseMetric, exerciseMetricsBySide } from "../utils/exerciseCatalog.js";
 
 const VISION_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm";
@@ -30,7 +31,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const [exercise,setExercise]=useState(DEFAULT_EXERCISE), [reps,setReps]=useState(0), [sideReps,setSideReps]=useState({left:0,right:0});
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
-  const [angleValue,setAngleValue]=useState(0), [holdSeconds,setHoldSeconds]=useState(0), [sessionId,setSessionId]=useState(null), [trackingQuality,setTrackingQuality]=useState({level:"unavailable",score:0,message:"Waiting for pose landmarks."});
+  const [angleValue,setAngleValue]=useState(0), [holdSeconds,setHoldSeconds]=useState(0), [sessionId,setSessionId]=useState(null), [trackingQuality,setTrackingQuality]=useState({level:"unavailable",score:0,message:"Waiting for pose landmarks."}), [movementCue,setMovementCue]=useState({title:"Waiting for tracking",detail:"Movement cues appear when the selected landmarks are visible."});
   const trackingUiAt=useRef(0);
   const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true), [completionSummary,setCompletionSummary]=useState(null), [sessionElapsedSeconds,setSessionElapsedSeconds]=useState(0);
 
@@ -145,7 +146,10 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       const pts=pose.landmarks[0], draw=new DrawingUtils(ctx);
       if(now-trackingUiAt.current>=250){
         trackingUiAt.current=now;
-        setTrackingQuality(assessPoseVisibility(pts,getExercise(exerciseRef.current).metric));
+        const selected=getExercise(exerciseRef.current);
+        const quality=assessPoseVisibility(pts,selected.metric);
+        setTrackingQuality(quality);
+        setMovementCue(getAngleCue(exerciseMetric(pts,exerciseRef.current),selected,quality.level));
       }
       draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#d7ff3f",lineWidth:3});
       draw.drawLandmarks(pts,{color:"#f1f0e8",lineWidth:1,radius:3});
@@ -216,6 +220,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       if(now-trackingUiAt.current>=250){
         trackingUiAt.current=now;
         setTrackingQuality({level:"unavailable",score:0,message:"No pose detected. Move fully into the camera frame."});
+        setMovementCue({title:"Tracking unavailable",detail:"Move fully into the camera frame to restore angle-based cues."});
       }
       sideHistoryRef.current={left:[],right:[]};sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};
       holdLastFrameRef.current=0;
@@ -265,6 +270,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       <div className={`tracking-quality tracking-${trackingQuality.level}`} role="status" aria-live="polite"><span className="tracking-quality-dot"/><div><b>{trackingQuality.level==="clear"?"LANDMARKS CLEAR":trackingQuality.level==="partial"?"PARTIAL VISIBILITY":trackingQuality.level==="limited"?"LIMITED TRACKING":"TRACKING UNAVAILABLE"}</b><small>{trackingQuality.message}</small></div></div>
       <div className="exercise-guidance"><b>{getExercise(exercise).view} camera view recommended</b><span>{getExercise(exercise).cue}</span><small>{getExercise(exercise).mode==="hold"?"Hold timing uses a rough joint-angle proxy and depends on camera visibility.":"Rep counting is experimental and depends on camera angle and visibility."}</small></div>
       {getExercise(exercise).trackSides&&<div className="side-rep-split"><span>LEFT <b>{sideReps.left}</b></span><span>RIGHT <b>{sideReps.right}</b></span><small>Independent side estimates · experimental</small></div>}
+      <div className="movement-cue" role="status" aria-live="polite"><div><b>{movementCue.title}</b><span>{movementCue.detail}</span></div><small>Experimental joint-angle cue only — not a form or safety assessment.</small></div>
       <div className="vision-metrics"><div><span>{getExercise(exercise).mode==="hold"?"VALID HOLD TIME":"REPETITIONS"}</span><b>{getExercise(exercise).mode==="hold"?holdSeconds+"s":reps}</b></div><div><span>JOINT ANGLE</span><b>{angleValue?angleValue+"°":"—"}</b></div></div>
       <div className="phase-row"><span>Movement phase</span><b>{paused?"Paused":getExercise(exercise).trackSides?"Left / right tracked independently (experimental)":getExercise(exercise).mode==="hold"?(holdLastFrameRef.current?"In angle range":"Waiting for angle range"):repCounterRef.current.phase==="down"?"Lowering / contracted":"Ready / extended"}</b></div>
       <div className="gesture-card"><div className="gesture-card-title"><Hand size={16}/> HAND GESTURES</div><div className="gesture-grid"><span>✋ Open palm <b>Pause</b></span><span>👍 Thumbs up <b>Resume</b></span><span>✌️ Victory <b>Next exercise</b></span><span>✊ Fist <b>Stop cue</b></span></div><small>Hold a gesture steadily; commands are debounced to reduce accidental triggers.</small><small className="gesture-current">Detected: {gesture}</small></div>
