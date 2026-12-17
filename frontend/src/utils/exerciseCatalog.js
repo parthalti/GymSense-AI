@@ -59,6 +59,37 @@ export function getExercise(name) {
 }
 
 /** Describes what the current camera pipeline estimates for a catalog entry. */
+
+const FLOOR_EXERCISES = new Set([
+  "Glute bridge", "Push-up", "Knee push-up", "Crunch", "Sit-up",
+  "Mountain climber", "Plank hold", "Side plank hold"
+]);
+
+/** Practical framing suggestions; these do not guarantee accurate tracking. */
+export function getCameraGuidance(name) {
+  const item = getExercise(name);
+  const isFloor = FLOOR_EXERCISES.has(item.name);
+  if (isFloor) {
+    return {
+      height: "Low, around torso level",
+      position: item.view === "front" ? "Face the camera" : "Place the camera to your side",
+      framing: "Keep your head, hips, knees and feet visible throughout the movement."
+    };
+  }
+  if (item.view === "front") {
+    return {
+      height: "Around chest height",
+      position: "Face the camera directly",
+      framing: "Keep your full body and both arms in frame, including hands when possible."
+    };
+  }
+  return {
+    height: "Around hip height",
+    position: "Place the camera perpendicular to your side",
+    framing: "Keep your full body in frame, especially shoulders, hips, knees and feet."
+  };
+}
+
 export function getExerciseCapability(name) {
   const item = getExercise(name);
   const isHold = item.mode === "hold";
