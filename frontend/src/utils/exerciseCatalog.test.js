@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXERCISE_CATEGORIES, EXERCISES, getExercise, exerciseMetric, exerciseMetricsBySide } from "./exerciseCatalog.js";
+import { EXERCISE_CATEGORIES, EXERCISES, getExercise, getExerciseCapability, exerciseMetric, exerciseMetricsBySide } from "./exerciseCatalog.js";
 
 test("catalog contains unique named movements across all categories", () => {
   assert.ok(EXERCISE_CATEGORIES.length >= 3);
@@ -97,4 +97,21 @@ test("side metrics reject a side with low-visibility landmarks independently", (
   const result = exerciseMetricsBySide(points, "Bicep curl");
   assert.equal(result.left, 0);
   assert.ok(result.right > 0);
+});
+
+test("every catalog entry clearly identifies its experimental tracking output", () => {
+  for (const item of EXERCISES) {
+    const capability = getExerciseCapability(item.name);
+    assert.equal(capability.type, item.mode === "hold" ? "hold_estimate" : "rep_estimate");
+    assert.ok(capability.label);
+    assert.ok(capability.output);
+    assert.ok(capability.metricLabel);
+    assert.equal(capability.sideAware, Boolean(item.trackSides));
+    assert.equal(capability.limitation, item.cue);
+  }
+});
+
+test("hold and rep entries are never presented as the same capability", () => {
+  assert.equal(getExerciseCapability("Plank hold").label, "Timed-hold estimate");
+  assert.equal(getExerciseCapability("Squat").label, "Rep estimate");
 });
