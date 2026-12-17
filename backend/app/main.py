@@ -67,7 +67,8 @@ def health_check():
     return {
         "status": "ok",
         "service": "gymsense-ai-api",
-        "registration_enabled": settings.email_auth_enabled,
+        "registration_enabled": True,
+        "email_verification_enabled": settings.email_auth_enabled,
     }
 
 
