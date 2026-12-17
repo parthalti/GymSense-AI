@@ -70,3 +70,8 @@ body{background:var(--gs-bg);color:var(--gs-bone)}
 .exercise-guidance small{font-size:9px;line-height:1.5;color:#92998d}
 .vision-control-panel select optgroup{background:#171a13;color:#d7ff3f;font-weight:700}
 .vision-control-panel select option{background:#20241e;color:#f1f0e8}
+
+.side-rep-split{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px;border:1px solid #38412f;border-radius:6px;background:#20251d}
+.side-rep-split>span{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:.8px;color:#b5beaa}
+.side-rep-split b{font:700 18px "Space Grotesk";color:var(--gs-lime)}
+.side-rep-split small{grid-column:1/-1;font-size:8px;color:#92998d}
