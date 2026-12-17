@@ -255,6 +255,31 @@ class WorkoutApiTests(unittest.TestCase):
         )
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.json()["exercises"][0]["reps"], 8)
+        self.assertIsNone(saved.json()["exercises"][0]["duration_seconds"])
+
+        timed = self.client.post(
+            f"/api/sessions/{session_id}/exercises",
+            headers=headers_a,
+            json={"exercise_name": "Plank", "duration_seconds": 35},
+        )
+        self.assertEqual(timed.status_code, 200)
+        plank = next(item for item in timed.json()["exercises"] if item["exercise_name"] == "Plank")
+        self.assertEqual(plank["reps"], 0)
+        self.assertEqual(plank["duration_seconds"], 35)
+        self.assertEqual(
+            self.client.post(
+                f"/api/sessions/{session_id}/exercises",
+                headers=headers_a,
+                json={"exercise_name": "Plank", "duration_seconds": 35},
+            ).status_code,
+            200,
+        )
+        invalid_measurement = self.client.post(
+            f"/api/sessions/{session_id}/exercises",
+            headers=headers_a,
+            json={"exercise_name": "Empty set", "reps": 0},
+        )
+        self.assertEqual(invalid_measurement.status_code, 422)
 
         retried = self.client.post(
             f"/api/sessions/{session_id}/exercises",
