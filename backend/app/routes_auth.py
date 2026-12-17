@@ -130,11 +130,6 @@ def issue_csrf_token(response: Response):
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("10/hour")
 def register(request: Request, payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
-    if not settings.email_auth_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="New registrations are temporarily paused while email verification is being configured.",
-        )
     normalized_email = str(payload.email).lower()
     existing_user = db.scalar(select(User).where(User.email == normalized_email))
     if existing_user:
@@ -148,20 +143,25 @@ def register(request: Request, payload: RegisterRequest, response: Response, db:
         full_name=full_name,
         email=normalized_email,
         password_hash=hash_password(payload.password),
-        email_verified=False,
+        email_verified=not settings.email_auth_enabled,
     )
     db.add(user)
     db.flush()
-    raw_token = issue_action_token(db, user, VERIFY_PURPOSE)
-    db.commit()
-    db.refresh(user)
-    try:
-        send_action_email(user, raw_token, VERIFY_PURPOSE)
-    except EmailDeliveryError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail="Your account was created, but the verification email could not be sent. Try Resend verification.",
-        ) from exc
+    if settings.email_auth_enabled:
+        raw_token = issue_action_token(db, user, VERIFY_PURPOSE)
+        db.commit()
+        db.refresh(user)
+        try:
+            send_action_email(user, raw_token, VERIFY_PURPOSE)
+        except EmailDeliveryError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Your account was created, but the verification email could not be sent. Try Resend verification.",
+            ) from exc
+    else:
+        db.commit()
+        db.refresh(user)
+        set_auth_cookie(response, user)
     return AuthResponse(user=UserResponse.model_validate(user))
 
 
