@@ -13,8 +13,11 @@ The workout selector now groups 36 movements into lower body, upper body, and co
 Each entry defines:
 - a pose-angle proxy (knee, elbow, hip, shoulder or ankle),
 - exploratory down/up thresholds,
-- a recommended camera orientation,
-- a short visibility/setup note.
+- a recommended camera orientation and basic camera-placement guidance,
+- a short visibility/setup note,
+- an explicit UI label distinguishing rep estimates from timed-hold estimates.
+
+The live workout also displays landmark visibility and a neutral angle-based cue. Selected unilateral movements expose independent left/right angle estimates. These are visibility and geometry signals only; they do not certify correct technique.
 
 A shared angle proxy is not a complete movement model. Some exercises require equipment, bar/cable tracking, floor contact, alternating-limb logic, or a different camera view. Those aspects are not detected reliably by this version. The catalog must not be described as validated support for every gym movement.
 
