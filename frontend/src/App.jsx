@@ -293,15 +293,24 @@ function Stat({icon:Icon,label,value,foot}) { return <div className="stat-card">
 function ProgressView({ sessions }) {
   const valid = sessions.filter(s => s.status === "finished" || (s.exercises || []).length);
   const totalReps = valid.reduce((sum,s) => sum + (s.exercises || []).reduce((n,x) => n + (Number(x.reps) || 0),0),0);
+  const totalHoldSeconds = valid.reduce((sum,s) => sum + (s.exercises || []).reduce((n,x) => n + (Number(x.duration_seconds) || 0),0),0);
+  const formatHoldTime = seconds => {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    return minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
+  };
   const days = Array.from({length:7},(_,i) => {
     const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate()-(6-i));
     const key = date.toLocaleDateString("en-CA");
     const daySessions = valid.filter(s => new Date(s.started_at).toLocaleDateString("en-CA") === key);
-    return { day: date.toLocaleDateString("en-US",{weekday:"short"}), workouts:daySessions.length, reps:daySessions.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.reps)||0),0),0) };
+    return { day: date.toLocaleDateString("en-US",{weekday:"short"}), workouts:daySessions.length, reps:daySessions.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.reps)||0),0),0), holdMinutes:Math.round(daySessions.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.duration_seconds)||0),0),0)/60*10)/10 };
   });
   const exerciseMap = {};
   valid.forEach(s => (s.exercises || []).forEach(x => { const name=x.exercise_name || "Other"; exerciseMap[name]=(exerciseMap[name]||0)+(Number(x.reps)||0); }));
   const split = Object.entries(exerciseMap).map(([name,value])=>({name,value}));
+  const holdMap = {};
+  valid.forEach(s => (s.exercises || []).forEach(x => { const seconds=Number(x.duration_seconds)||0; if(seconds>0){const name=x.exercise_name||"Other";holdMap[name]=(holdMap[name]||0)+seconds;} }));
+  const holdSplit = Object.entries(holdMap).map(([name,value])=>({name,value}));
   const palette = ["#d7ff3f","#a8b59a","#778078","#e7e5da","#59635a"];
   const bestDay = [...days].sort((a,b)=>b.reps-a.reps)[0];
   return <section className="progress-page">
@@ -310,7 +319,7 @@ function ProgressView({ sessions }) {
       <div className="progress-kpi"><span>SESSIONS LOGGED</span><b>{valid.length}</b><small>Saved workouts</small></div>
       <div className="progress-kpi accent-kpi"><span>TOTAL REPS</span><b>{totalReps.toLocaleString()}</b><small>Across recorded exercises</small></div>
       <div className="progress-kpi"><span>EXERCISES TRACKED</span><b>{split.length}</b><small>Distinct exercise types</small></div>
-      <div className="progress-kpi"><span>TOP DAY · 7D</span><b>{bestDay?.reps ? bestDay.day : "—"}</b><small>{bestDay?.reps ? bestDay.reps+" reps recorded" : "No recent activity"}</small></div>
+      <div className="progress-kpi"><span>TOTAL HOLD TIME</span><b>{formatHoldTime(totalHoldSeconds)}</b><small>Time inside experimental pose ranges</small></div>
     </div>
     <div className="progress-charts">
       <div className="panel progress-chart-panel"><div className="panel-heading"><div><h3>Weekly activity</h3><p>Repetitions from your last seven days</p></div><span className="chart-unit">REPS / DAY</span></div>
@@ -320,8 +329,16 @@ function ProgressView({ sessions }) {
         {split.length ? <><div className="donut-wrap"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={split} dataKey="value" nameKey="name" innerRadius={62} outerRadius={88} paddingAngle={3} stroke="none">{split.map((x,i)=><Cell key={x.name} fill={palette[i%palette.length]}/>)}</Pie><Tooltip contentStyle={{background:"#1a1d19",border:"1px solid #3a4435",borderRadius:10,color:"#f1f0e8"}}/></PieChart></ResponsiveContainer><div className="donut-center"><b>{totalReps.toLocaleString()}</b><span>TOTAL REPS</span></div></div><div className="exercise-legend">{split.map((x,i)=><div key={x.name}><i style={{background:palette[i%palette.length]}}/><span>{x.name}</span><b>{x.value.toLocaleString()}</b></div>)}</div></> : <div className="chart-empty"><Dumbbell size={25}/><b>No exercise breakdown yet.</b><span>Saved exercise records will appear here.</span></div>}
       </div>
     </div>
+    <div className="progress-charts progress-hold-charts">
+      <div className="panel progress-chart-panel"><div className="panel-heading"><div><h3>Timed holds</h3><p>Estimated hold time across your last seven days</p></div><span className="chart-unit">MINUTES / DAY</span></div>
+        {days.some(day=>day.holdMinutes>0) ? <div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><BarChart data={days} margin={{top:12,right:8,left:-18,bottom:0}}><CartesianGrid stroke="#30362d" vertical={false}/><XAxis dataKey="day" axisLine={false} tickLine={false} tick={{fill:"#8e958b",fontSize:11}}/><YAxis axisLine={false} tickLine={false} tick={{fill:"#737b71",fontSize:10}}/><Tooltip cursor={{fill:"#d7ff3f12"}} contentStyle={{background:"#1a1d19",border:"1px solid #3a4435",borderRadius:10,color:"#f1f0e8"}} formatter={value=>[`${value} min`,"Hold time"]}/><Bar dataKey="holdMinutes" name="Hold time" fill="#a8b59a" radius={[5,5,0,0]} maxBarSize={34}/></BarChart></ResponsiveContainer></div> : <div className="chart-empty"><Clock3 size={25}/><b>No timed holds yet.</b><span>Completed plank or wall-sit estimates will appear here.</span></div>}
+      </div>
+      <div className="panel progress-chart-panel"><div className="panel-heading"><div><h3>Hold exercise breakdown</h3><p>Recorded time by exercise type</p></div><span className="chart-unit">ALL TIME</span></div>
+        {holdSplit.length ? <div className="hold-breakdown-list">{holdSplit.sort((x,y)=>y.value-x.value).map(x=><div className="hold-breakdown-row" key={x.name}><span>{x.name}</span><b>{formatHoldTime(x.value)}</b><div><i style={{width:`${Math.max(4,x.value/Math.max(...holdSplit.map(item=>item.value))*100)}%`}}/></div></div>)}</div> : <div className="chart-empty"><Clock3 size={25}/><b>No timed exercise records yet.</b><span>Time-based exercise records will appear here.</span></div>}
+      </div>
+    </div>
     <div className="panel progress-history"><div className="panel-heading"><div><h3>Session archive</h3><p>Your saved training log</p></div><span className="chart-unit">{valid.length} RECORDS</span></div>
-      {valid.length ? <div className="archive-list">{valid.map(s=><div className="archive-row" key={s.id}><div className="archive-date"><b>{new Date(s.started_at).toLocaleDateString("en-US",{day:"2-digit"})}</b><span>{new Date(s.started_at).toLocaleDateString("en-US",{month:"short",year:"numeric"})}</span></div><div className="archive-info"><b>Training session</b><span>{(s.exercises||[]).map(x=>x.exercise_name).filter(Boolean).join(" / ") || "No exercise details"}</span></div><div className="archive-total"><b>{(s.exercises||[]).reduce((n,x)=>n+(Number(x.reps)||0),0)} reps</b><span>{(s.exercises||[]).reduce((n,x)=>n+(Number(x.duration_seconds)||0),0)}s HOLD</span></div><span className="archive-status">{s.status}</span></div>)}</div> : <div className="archive-empty">Your completed workouts will be stored here automatically.</div>}
+      {valid.length ? <div className="archive-list">{valid.map(s=><div className="archive-row" key={s.id}><div className="archive-date"><b>{new Date(s.started_at).toLocaleDateString("en-US",{day:"2-digit"})}</b><span>{new Date(s.started_at).toLocaleDateString("en-US",{month:"short",year:"numeric"})}</span></div><div className="archive-info"><b>Training session</b><span>{(s.exercises||[]).map(x=>x.exercise_name).filter(Boolean).join(" / ") || "No exercise details"}</span></div><div className="archive-total"><b>{(s.exercises||[]).reduce((n,x)=>n+(Number(x.reps)||0),0)} reps</b><span>{formatHoldTime((s.exercises||[]).reduce((n,x)=>n+(Number(x.duration_seconds)||0),0))} HOLD</span></div><span className="archive-status">{s.status}</span></div>)}</div> : <div className="archive-empty">Your completed workouts will be stored here automatically.</div>}
     </div>
   </section>;
 }
