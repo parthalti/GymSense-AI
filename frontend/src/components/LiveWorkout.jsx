@@ -30,7 +30,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
   const [angleValue,setAngleValue]=useState(0), [holdSeconds,setHoldSeconds]=useState(0), [sessionId,setSessionId]=useState(null);
-  const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true), [completionSummary,setCompletionSummary]=useState(null);
+  const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true), [completionSummary,setCompletionSummary]=useState(null), [sessionElapsedSeconds,setSessionElapsedSeconds]=useState(0);
 
   const say=useCallback((words)=>{ if(!voice || !("speechSynthesis" in window))return; window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(words)); },[voice]);
 
@@ -221,6 +221,17 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
 
   useEffect(()=>()=>{stopCamera();poseRef.current?.close();handRef.current?.close();if("speechSynthesis"in window)window.speechSynthesis.cancel();},[stopCamera]);
   useEffect(()=>{exerciseRef.current=exercise;},[exercise]);
+  useEffect(()=>{
+    if(!sessionId)return;
+    const update=()=>setSessionElapsedSeconds(Math.max(0,Math.floor((Date.now()-sessionStartedAtRef.current)/1000)));
+    update();
+    const timer=setInterval(update,1000);
+    return ()=>clearInterval(timer);
+  },[sessionId]);
+
+  const sessionTotalReps=Object.values(repTotalsRef.current).reduce((sum,value)=>sum+value,0)+repRef.current;
+  const sessionTotalHoldSeconds=Object.values(holdTotalsRef.current).reduce((sum,value)=>sum+value,0)+Math.floor(holdElapsedRef.current/1000);
+  const sessionExerciseCount=new Set([...Object.keys(repTotalsRef.current),...Object.keys(holdTotalsRef.current),...(sessionTotalReps||sessionTotalHoldSeconds?[exercise]:[])]).size;
 
   return <><section className="vision-layout">
     <div className="panel vision-camera-panel">
@@ -237,6 +248,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     </div>
     <div className="panel vision-control-panel">
       <div className="panel-heading"><div><h3>Workout controls</h3><p>Pose + hand tracking · processed locally</p></div><Activity size={19}/></div>
+      {sessionId&&<div className="progress-kpis" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))",margin:"0 0 18px"}}><div className="progress-kpi"><span>SESSION TIME</span><b>{Math.floor(sessionElapsedSeconds/60)}:{String(sessionElapsedSeconds%60).padStart(2,"0")}</b><small>{paused?"Timer continues while paused":"Elapsed time"}</small></div><div className="progress-kpi"><span>EXERCISES</span><b>{sessionExerciseCount}</b><small>With recorded activity</small></div><div className="progress-kpi"><span>SESSION REPS</span><b>{sessionTotalReps.toLocaleString()}</b><small>Experimental estimates</small></div><div className="progress-kpi"><span>SESSION HOLDS</span><b>{Math.floor(sessionTotalHoldSeconds/60)}m {sessionTotalHoldSeconds%60}s</b><small>Estimated hold time</small></div></div>}
       <label className="field-label">EXERCISE</label>
       <select value={exercise} disabled={status==="running"} onChange={e=>{setExercise(e.target.value);exerciseRef.current=e.target.value;setSideReps({left:0,right:0});sideRepsRef.current={left:0,right:0};sideHistoryRef.current={left:[],right:[]};sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};angleHistoryRef.current=[];repCounterRef.current=createRepCounterState();holdElapsedRef.current=0;holdLastFrameRef.current=0;setHoldSeconds(0);setAngleValue(0);}}>{EXERCISE_CATEGORIES.map(group=><optgroup key={group.name} label={group.name}>{group.items.map(item=><option key={item.name} value={item.name}>{item.name}</option>)}</optgroup>)}</select>
       <div className="exercise-guidance"><b>{getExercise(exercise).view} camera view recommended</b><span>{getExercise(exercise).cue}</span><small>{getExercise(exercise).mode==="hold"?"Hold timing uses a rough joint-angle proxy and depends on camera visibility.":"Rep counting is experimental and depends on camera angle and visibility."}</small></div>
