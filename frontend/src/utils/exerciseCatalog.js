@@ -45,7 +45,10 @@ export const EXERCISE_CATEGORIES = [
     { name: "Crunch", metric: "hip", down: 105, up: 155, view: "side", cue: "Trunk angle is approximate; keep the torso visible." },
     { name: "Sit-up", metric: "hip", down: 80, up: 145, view: "side", cue: "Trunk angle is approximate; keep the torso visible." },
     { name: "Mountain climber", metric: "knee", down: 75, up: 135, view: "side", cue: "Alternating-leg detection is experimental." },
-    { name: "Jumping jack", metric: "shoulder", down: 35, up: 75, view: "front", cue: "Arm movement only; full jumping-jack form is not verified." }
+    { name: "Jumping jack", metric: "shoulder", down: 35, up: 75, view: "front", cue: "Arm movement only; full jumping-jack form is not verified." },
+    { name: "Plank hold", metric: "hip", mode: "hold", minAngle: 150, maxAngle: 180, view: "side", cue: "Tracks a rough shoulder-hip-knee alignment proxy; it does not verify full plank form." },
+    { name: "Side plank hold", metric: "hip", mode: "hold", minAngle: 145, maxAngle: 180, view: "side", cue: "Tracks a rough hip alignment proxy; balance and full form are not verified." },
+    { name: "Wall sit hold", metric: "knee", mode: "hold", minAngle: 75, maxAngle: 115, view: "side", cue: "Tracks a rough knee-angle range; wall contact and full form are not verified." }
   ]}
 ];
 
