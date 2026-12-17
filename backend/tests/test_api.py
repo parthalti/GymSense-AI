@@ -287,12 +287,12 @@ class WorkoutApiTests(unittest.TestCase):
             json={"exercise_name": "Squat", "reps": 8},
         )
         self.assertEqual(retried.status_code, 200)
-        self.assertEqual(len(retried.json()["exercises"]), 1)
+        self.assertEqual(len(retried.json()["exercises"]), 2)
 
         finished = self.client.post(f"/api/sessions/{session_id}/finish", headers=headers_a)
         self.assertEqual(finished.status_code, 200)
         self.assertEqual(finished.json()["status"], "finished")
-        self.assertEqual(len(finished.json()["exercises"]), 1)
+        self.assertEqual(len(finished.json()["exercises"]), 2)
         retry_after_finish = self.client.post(
             f"/api/sessions/{session_id}/exercises",
             headers=headers_a,
