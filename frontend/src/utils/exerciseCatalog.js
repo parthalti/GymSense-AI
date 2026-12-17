@@ -9,11 +9,11 @@ export const EXERCISE_CATEGORIES = [
     { name: "Squat", metric: "knee", down: 112, up: 155, view: "side", cue: "Keep your whole body visible; use a side or 45° view." },
     { name: "Goblet squat", metric: "knee", down: 112, up: 155, view: "side", cue: "Pose estimate only; the camera cannot assess dumbbell load." },
     { name: "Bodyweight squat", metric: "knee", down: 112, up: 155, view: "side", cue: "Keep your whole body visible." },
-    { name: "Reverse lunge", metric: "knee", down: 105, up: 155, view: "side", cue: "Keep the front knee and hip visible." },
-    { name: "Forward lunge", metric: "knee", down: 105, up: 155, view: "side", cue: "Keep the front knee and hip visible." },
-    { name: "Walking lunge", metric: "knee", down: 105, up: 155, view: "side", cue: "Counts visible knee cycles; stepping detection is not validated." },
-    { name: "Split squat", metric: "knee", down: 105, up: 155, view: "side", cue: "Keep the working leg visible." },
-    { name: "Step-up", metric: "knee", down: 105, up: 155, view: "side", cue: "Step height and balance are not assessed." },
+    { name: "Reverse lunge", metric: "knee", trackSides: true, down: 105, up: 155, view: "side", cue: "Keep the front knee and hip visible." },
+    { name: "Forward lunge", metric: "knee", trackSides: true, down: 105, up: 155, view: "side", cue: "Keep the front knee and hip visible." },
+    { name: "Walking lunge", metric: "knee", trackSides: true, down: 105, up: 155, view: "side", cue: "Counts visible knee cycles; stepping detection is not validated." },
+    { name: "Split squat", metric: "knee", trackSides: true, down: 105, up: 155, view: "side", cue: "Keep the working leg visible." },
+    { name: "Step-up", metric: "knee", trackSides: true, down: 105, up: 155, view: "side", cue: "Step height and balance are not assessed." },
     { name: "Romanian deadlift", metric: "hip", down: 105, up: 155, view: "side", cue: "Hip-angle estimate only; keep shoulders, hips and knees visible." },
     { name: "Deadlift", metric: "hip", down: 100, up: 155, view: "side", cue: "Pose estimate only; load and bar path are not detected." },
     { name: "Glute bridge", metric: "hip", down: 105, up: 155, view: "side", cue: "Floor-level side view; hip visibility is essential." },
@@ -25,14 +25,14 @@ export const EXERCISE_CATEGORIES = [
   { name: "Upper body", items: [
     { name: "Push-up", metric: "elbow", down: 100, up: 155, view: "side", cue: "Keep shoulders, elbows and wrists visible." },
     { name: "Knee push-up", metric: "elbow", down: 100, up: 155, view: "side", cue: "Keep shoulders, elbows and wrists visible." },
-    { name: "Bicep curl", metric: "elbow", down: 65, up: 145, view: "front", cue: "Keep upper arm and forearm visible; alternate arms if needed." },
-    { name: "Hammer curl", metric: "elbow", down: 65, up: 145, view: "front", cue: "Pose estimate only; grip and load are not assessed." },
+    { name: "Bicep curl", metric: "elbow", trackSides: true, down: 65, up: 145, view: "front", cue: "Keep upper arm and forearm visible; alternate arms if needed." },
+    { name: "Hammer curl", metric: "elbow", trackSides: true, down: 65, up: 145, view: "front", cue: "Pose estimate only; grip and load are not assessed." },
     { name: "Shoulder press", metric: "elbow", down: 70, up: 155, view: "front", cue: "Keep both shoulders, elbows and wrists visible." },
     { name: "Overhead press", metric: "elbow", down: 70, up: 155, view: "front", cue: "Pose estimate only; bar path and load are not detected." },
     { name: "Tricep extension", metric: "elbow", down: 65, up: 155, view: "side", cue: "Keep shoulder, elbow and wrist visible." },
-    { name: "Tricep kickback", metric: "elbow", down: 65, up: 155, view: "side", cue: "Upper-arm position is not fully assessed." },
-    { name: "Lateral raise", metric: "shoulder", down: 35, up: 75, view: "front", cue: "Keep torso and arms visible; shoulder angle is approximate." },
-    { name: "Front raise", metric: "shoulder", down: 35, up: 75, view: "side", cue: "Keep torso and arms visible." },
+    { name: "Tricep kickback", metric: "elbow", trackSides: true, down: 65, up: 155, view: "side", cue: "Upper-arm position is not fully assessed." },
+    { name: "Lateral raise", metric: "shoulder", trackSides: true, down: 35, up: 75, view: "front", cue: "Keep torso and arms visible; shoulder angle is approximate." },
+    { name: "Front raise", metric: "shoulder", trackSides: true, down: 35, up: 75, view: "side", cue: "Keep torso and arms visible." },
     { name: "Bent-over row", metric: "elbow", down: 75, up: 145, view: "side", cue: "Back position and load are not assessed." },
     { name: "Seated row", metric: "elbow", down: 75, up: 145, view: "side", cue: "Machine, cable path and load are not detected." },
     { name: "Lat pulldown", metric: "elbow", down: 75, up: 145, view: "front", cue: "Cable path and load are not detected." },
@@ -44,7 +44,7 @@ export const EXERCISE_CATEGORIES = [
   { name: "Core & conditioning", items: [
     { name: "Crunch", metric: "hip", down: 105, up: 155, view: "side", cue: "Trunk angle is approximate; keep the torso visible." },
     { name: "Sit-up", metric: "hip", down: 80, up: 145, view: "side", cue: "Trunk angle is approximate; keep the torso visible." },
-    { name: "Mountain climber", metric: "knee", down: 75, up: 135, view: "side", cue: "Alternating-leg detection is experimental." },
+    { name: "Mountain climber", metric: "knee", trackSides: true, down: 75, up: 135, view: "side", cue: "Alternating-leg detection is experimental." },
     { name: "Jumping jack", metric: "shoulder", down: 35, up: 75, view: "front", cue: "Arm movement only; full jumping-jack form is not verified." },
     { name: "Plank hold", metric: "hip", mode: "hold", down: 150, up: 180, minAngle: 150, maxAngle: 180, view: "side", cue: "Tracks a rough shoulder-hip-knee alignment proxy; it does not verify full plank form." },
     { name: "Side plank hold", metric: "hip", mode: "hold", down: 145, up: 180, minAngle: 145, maxAngle: 180, view: "side", cue: "Tracks a rough hip alignment proxy; balance and full form are not verified." },
@@ -95,4 +95,23 @@ export function exerciseMetric(points, exerciseName) {
     ankle: [[25, 27, 31], [26, 28, 32]]
   };
   return averageVisible(points, pairs[metric]);
+}
+
+/** Returns independent left/right joint-angle proxies for side-aware exercises. */
+export function exerciseMetricsBySide(points, exerciseName) {
+  const metric = getExercise(exerciseName).metric;
+  const pairs = {
+    knee: [[23, 25, 27], [24, 26, 28]],
+    elbow: [[11, 13, 15], [12, 14, 16]],
+    hip: [[11, 23, 25], [12, 24, 26]],
+    shoulder: [[23, 11, 13], [24, 12, 14]],
+    ankle: [[25, 27, 31], [26, 28, 32]]
+  };
+  const [leftIds, rightIds] = pairs[metric] ?? [];
+  const measure = ids => {
+    if (!ids || !ids.every(index => pointVisible(points, index))) return 0;
+    const angle = jointAngle(points[ids[0]], points[ids[1]], points[ids[2]]);
+    return Number.isFinite(angle) && angle > 0 ? angle : 0;
+  };
+  return { left: measure(leftIds), right: measure(rightIds) };
 }
