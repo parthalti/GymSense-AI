@@ -66,11 +66,19 @@ function pointVisible(points, index) {
   return Boolean(point && (point.visibility ?? 1) > 0.55);
 }
 function averageVisible(points, triplets) {
-  const values = triplets
-    .filter(ids => ids.every(index => pointVisible(points, index)))
-    .map(ids => jointAngle(points[ids[0]], points[ids[1]], points[ids[2]]))
-    .filter(value => Number.isFinite(value) && value > 0);
-  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+  // Prefer the clearest complete side instead of averaging both limbs.
+  // During unilateral movements, averaging a moving and stationary limb can
+  // hide the movement and make the rep estimate less responsive.
+  const candidates = triplets
+    .map(ids => {
+      if (!ids.every(index => pointVisible(points, index))) return null;
+      const visibility = Math.min(...ids.map(index => points[index].visibility ?? 1));
+      const angle = jointAngle(points[ids[0]], points[ids[1]], points[ids[2]]);
+      return Number.isFinite(angle) && angle > 0 ? { angle, visibility } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.visibility - a.visibility);
+  return candidates[0]?.angle ?? 0;
 }
 
 /** Returns an angle proxy for the selected movement, or 0 when landmarks are unreliable. */
