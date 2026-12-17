@@ -82,7 +82,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       finishSnapshotRef.current=null;
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
-      sessionRef.current=session.id; sessionStartedAtRef.current=Date.now(); setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];lastFrame.current=0;setAngleValue(0);pausedRef.current=false;setPaused(false);
+      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];lastFrame.current=0;setAngleValue(0);pausedRef.current=false;setPaused(false);
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
       streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
       setStatus("loading");setMessage("Loading on-device pose and hand models…");
@@ -93,6 +93,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       };
       poseRef.current=await createWithFallback(PoseLandmarker,{baseOptions:{modelAssetPath:POSE_MODEL},runningMode:"VIDEO",numPoses:1});
       handRef.current=await createWithFallback(HandLandmarker,{baseOptions:{modelAssetPath:HAND_MODEL},runningMode:"VIDEO",numHands:1});
+      sessionStartedAtRef.current=Date.now();setSessionElapsedSeconds(0);
       setStatus("running");setMessage("Camera ready. Keep your full movement area in view.");
       say("Camera ready. Start when you are comfortable.");
       rafRef.current=requestAnimationFrame(loopRef.current);
@@ -222,12 +223,12 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   useEffect(()=>()=>{stopCamera();poseRef.current?.close();handRef.current?.close();if("speechSynthesis"in window)window.speechSynthesis.cancel();},[stopCamera]);
   useEffect(()=>{exerciseRef.current=exercise;},[exercise]);
   useEffect(()=>{
-    if(!sessionId)return;
+    if(!sessionId||status!=="running")return;
     const update=()=>setSessionElapsedSeconds(Math.max(0,Math.floor((Date.now()-sessionStartedAtRef.current)/1000)));
     update();
     const timer=setInterval(update,1000);
     return ()=>clearInterval(timer);
-  },[sessionId]);
+  },[sessionId,status]);
 
   const sessionTotalReps=Object.values(repTotalsRef.current).reduce((sum,value)=>sum+value,0)+repRef.current;
   const sessionTotalHoldSeconds=Object.values(holdTotalsRef.current).reduce((sum,value)=>sum+value,0)+Math.floor(holdElapsedRef.current/1000);
