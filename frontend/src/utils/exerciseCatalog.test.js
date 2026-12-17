@@ -18,6 +18,16 @@ test("every exercise has a metric, sensible thresholds and camera guidance", () 
   }
 });
 
+test("timed hold exercises define valid angle ranges", () => {
+  const holds = EXERCISES.filter(item => item.mode === "hold");
+  assert.ok(holds.length >= 3);
+  for (const item of holds) {
+    assert.ok(item.minAngle < item.maxAngle);
+    assert.equal(item.down, item.minAngle);
+    assert.equal(item.up, item.maxAngle);
+  }
+});
+
 test("unknown exercise falls back to the first catalog entry", () => {
   assert.equal(getExercise("not-a-real-exercise").name, EXERCISES[0].name);
 });
