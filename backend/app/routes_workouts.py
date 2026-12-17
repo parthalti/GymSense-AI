@@ -83,7 +83,7 @@ def add_exercise_record(
         )
     )
     if workout.status != "active":
-        if record is not None and record.reps == payload.reps:
+        if record is not None and record.reps == (payload.reps or 0) and record.duration_seconds == payload.duration_seconds:
             return workout
         raise HTTPException(status_code=409, detail="Cannot change exercises in a finished session.")
 
@@ -91,11 +91,13 @@ def add_exercise_record(
         record = ExerciseRecord(
             session_id=workout.id,
             exercise_name=exercise_name,
-            reps=payload.reps,
+            reps=payload.reps or 0,
+            duration_seconds=payload.duration_seconds,
         )
         db.add(record)
     else:
-        record.reps = payload.reps
+        record.reps = payload.reps or 0
+        record.duration_seconds = payload.duration_seconds
 
     db.commit()
     return get_owned_session(session_id, current_user.id, db)
