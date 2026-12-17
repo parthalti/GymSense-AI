@@ -12,12 +12,16 @@ A multi-user workout platform using computer vision to recognize exercises, coun
 - Analytics are calculated from saved records. New accounts show honest empty states, never fabricated activity.
 - Movement feedback is informational, not medical advice or a guarantee against injury.
 
-## Planned capabilities
-- Initial exercises: squat, push-up, and bicep curl.
-- Rep counting with movement-state validation.
-- Basic movement cues based on pose landmarks.
-- Hand gestures: open palm (pause), thumbs up (resume), victory sign (next exercise), closed fist (stop).
-- Voice announcements, live workout dashboard, and personal workout analytics.
+## Current workout capabilities
+- Exercise selector with 36 catalogued movements across lower body, upper body, and core/conditioning.
+- Experimental angle-based repetition estimates and timed-hold estimates, clearly labelled by capability.
+- Live landmark visibility status and neutral joint-angle movement cues.
+- Exercise-specific camera placement suggestions (front, side, or low framing).
+- Independent left/right angle estimates for selected unilateral movements.
+- Live session overview, post-workout summary, searchable workout history, and progress analytics.
+- Hand-gesture controls and voice announcements.
+
+The 36 entries are not 36 validated exercise-recognition models. They share a small set of pose-angle proxies; equipment, load, bar/cable path, balance, and complete exercise technique are not verified.
 
 ## Architecture
 - The hosted Render preview serves the React frontend and FastAPI API from one origin to keep browser authentication cookies same-site.
@@ -83,13 +87,13 @@ From `backend/`, run `python -m unittest discover -s tests`. API tests use an is
 4. Copy `.env.example` to `.env` (the default API URL is `http://127.0.0.1:8000`). For local email-flow testing, configure Resend credentials and a sender address for a verified domain; never commit `.env`.
 5. Run `npm run dev` and open http://localhost:5173.
 
-The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses pre-trained MediaPipe Pose and Hand Landmarker models in the browser for local pose landmarks, angle-based rep estimates for squats, push-ups, and bicep curls, and debounced hand-gesture controls. These MediaPipe models are not fine-tuned on GymSense data. Rep estimates remain experimental and require evaluation against manually labelled examples. An optional, disabled-by-default research export lets consenting adults (18+) create an anonymous, local-only CSV of joint-angle samples and manually marked rep events; it records no video and uploads nothing. See [vision/README.md](vision/README.md) for consent, privacy, evaluation, and future training guidance. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
+The current frontend includes real registration/login, authenticated profile loading, workout session creation, and personal workout history. The Workout Studio uses pre-trained MediaPipe Pose and Hand Landmarker models in the browser for local pose landmarks, angle-based rep estimates for squats, push-ups, and bicep curls, and debounced hand-gesture controls. These MediaPipe models are not fine-tuned on GymSense data. Rep estimates remain experimental and require evaluation against manually labelled examples. See [vision/README.md](vision/README.md) for consent, privacy, evaluation, and future training guidance. Camera frames are processed in the browser and are not sent to the API. Model files are downloaded by the browser from the MediaPipe model host on first use. Rep estimates are experimental and should not be treated as medical or coaching advice. Keep the backend running while using the frontend.
 
 ## Privacy and access control
 Workout records are associated with the authenticated member. API handlers verify ownership before returning or modifying a session. Camera frames should remain on the member's device unless a future feature explicitly asks for consent to upload them.
 
-## Deployment readiness
-A free-tier preview setup is prepared with a [Render Blueprint](render.yaml), a [deployment guide](docs/DEPLOYMENT.md), and the backend Dockerfile. It uses one Render Docker web service for the React frontend and FastAPI API, with Neon for PostgreSQL. The free Render service sleeps when idle and is suitable only for a controlled preview, not production. No hosted service has been deployed yet.
+## Deployment
+A live preview is available at https://gymsense-ai-tpbv.onrender.com. The deployment uses a Render Docker web service for the React frontend and FastAPI API, with Neon for PostgreSQL. The free Render service may sleep when idle and take time to wake; it is suitable for a controlled preview, not production. Deployment availability does not imply that experimental exercise estimates are validated.
 
 ## License
 No license has been selected yet.
