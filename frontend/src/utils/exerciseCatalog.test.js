@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXERCISE_CATEGORIES, EXERCISES, getExercise, exerciseMetric } from "./exerciseCatalog.js";
+import { EXERCISE_CATEGORIES, EXERCISES, getExercise, exerciseMetric, exerciseMetricsBySide } from "./exerciseCatalog.js";
 
 test("catalog contains unique named movements across all categories", () => {
   assert.ok(EXERCISE_CATEGORIES.length >= 3);
@@ -65,4 +65,36 @@ test("metric prefers the side with clearer landmark visibility", () => {
   points[28] = { x: 2, y: 1, visibility: 0.99 };
   const value = exerciseMetric(points, "Squat");
   assert.ok(Math.abs(value - 135) < 0.001);
+});
+
+test("side-aware exercises are explicitly marked for separate limb tracking", () => {
+  for (const name of ["Reverse lunge", "Forward lunge", "Bicep curl", "Hammer curl", "Mountain climber"]) {
+    assert.equal(getExercise(name).trackSides, true);
+  }
+});
+
+test("side metrics return independent left and right angles", () => {
+  const points = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 1 }));
+  points[11] = { x: 0, y: 0, visibility: 1 };
+  points[13] = { x: 0, y: 1, visibility: 1 };
+  points[15] = { x: 1, y: 1, visibility: 1 };
+  points[12] = { x: 0, y: 0, visibility: 1 };
+  points[14] = { x: 1, y: 0, visibility: 1 };
+  points[16] = { x: 2, y: 1, visibility: 1 };
+  const result = exerciseMetricsBySide(points, "Bicep curl");
+  assert.ok(Math.abs(result.left - 90) < 0.001);
+  assert.ok(Math.abs(result.right - 135) < 0.001);
+});
+
+test("side metrics reject a side with low-visibility landmarks independently", () => {
+  const points = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 1 }));
+  points[11] = { x: 0, y: 0, visibility: 0.1 };
+  points[13] = { x: 0, y: 1, visibility: 0.1 };
+  points[15] = { x: 1, y: 1, visibility: 0.1 };
+  points[12] = { x: 0, y: 0, visibility: 1 };
+  points[14] = { x: 1, y: 0, visibility: 1 };
+  points[16] = { x: 2, y: 1, visibility: 1 };
+  const result = exerciseMetricsBySide(points, "Bicep curl");
+  assert.equal(result.left, 0);
+  assert.ok(result.right > 0);
 });
