@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -44,7 +44,14 @@ class DeleteAccountRequest(BaseModel):
 
 class ExerciseRecordCreate(BaseModel):
     exercise_name: str = Field(min_length=2, max_length=80)
-    reps: int = Field(ge=0, le=10000)
+    reps: int | None = Field(default=None, ge=0, le=10000)
+    duration_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+    @model_validator(mode="after")
+    def require_a_measurement(self):
+        if not ((self.reps or 0) > 0 or (self.duration_seconds or 0) > 0):
+            raise ValueError("Provide positive repetitions or duration seconds.")
+        return self
 
 
 class ExerciseRecordResponse(BaseModel):
@@ -52,6 +59,7 @@ class ExerciseRecordResponse(BaseModel):
     id: int
     exercise_name: str
     reps: int
+    duration_seconds: int | None
     recorded_at: datetime
 
 
