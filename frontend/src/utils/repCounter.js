@@ -3,17 +3,26 @@
  * The caller supplies monotonic milliseconds and a visibility flag.
  */
 export function createRepCounterState() {
-  return { phase: "up", candidate: "", candidateSince: 0, lastRepAt: -Infinity };
+  return { phase: "up", candidate: "", candidateSince: 0, lastRepAt: -Infinity, lastFrameAt: null };
 }
 
-export function advanceRepCounter(state, angle, now, thresholds, visible = true) {
+export function advanceRepCounter(state, angle, now, thresholds, visible = true, maxFrameGapMs = 180) {
   const next = { ...state };
   if (!visible || !Number.isFinite(angle) || angle <= 0) {
     next.phase = "up";
     next.candidate = "";
     next.candidateSince = 0;
+    next.lastFrameAt = null;
     return { state: next, counted: false };
   }
+
+  // Never bridge a stalled camera / throttled tab with stale movement phases.
+  if (next.lastFrameAt !== null && now - next.lastFrameAt > maxFrameGapMs) {
+    next.phase = "up";
+    next.candidate = "";
+    next.candidateSince = 0;
+  }
+  next.lastFrameAt = now;
 
   const target = angle < thresholds.down ? "down"
     : angle > thresholds.up ? "up" : "";
