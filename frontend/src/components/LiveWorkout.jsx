@@ -25,12 +25,12 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   const videoRef=useRef(null), canvasRef=useRef(null), streamRef=useRef(null);
   const poseRef=useRef(null), handRef=useRef(null), rafRef=useRef(0), lastFrame=useRef(0), loopRef=useRef(null);
   const repCounterRef=useRef(createRepCounterState()), sideCounterRef=useRef({left:createRepCounterState(),right:createRepCounterState()}), sideHistoryRef=useRef({left:[],right:[]}), angleHistoryRef=useRef([]), lastGesture=useRef(""), gestureSince=useRef(0), gestureCooldown=useRef(0), gestureUiAt=useRef(0);
-  const repRef=useRef(0), sideRepsRef=useRef({left:0,right:0}), repTotalsRef=useRef({}), holdElapsedRef=useRef(0), holdLastFrameRef=useRef(0), holdTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), exerciseRef=useRef(DEFAULT_EXERCISE), pausedRef=useRef(false);
+  const repRef=useRef(0), sideRepsRef=useRef({left:0,right:0}), repTotalsRef=useRef({}), holdElapsedRef=useRef(0), holdLastFrameRef=useRef(0), holdTotalsRef=useRef({}), finishSnapshotRef=useRef(null), sessionRef=useRef(null), sessionStartedAtRef=useRef(0), exerciseRef=useRef(DEFAULT_EXERCISE), pausedRef=useRef(false);
   const [exercise,setExercise]=useState(DEFAULT_EXERCISE), [reps,setReps]=useState(0), [sideReps,setSideReps]=useState({left:0,right:0});
   const [status,setStatus]=useState("idle"), [message,setMessage]=useState("Choose an exercise and start your session.");
   const [cameraError,setCameraError]=useState(""), [gesture,setGesture]=useState("None"), [gestureCandidate,setGestureCandidate]=useState(""), [gestureProgress,setGestureProgress]=useState(0);
   const [angleValue,setAngleValue]=useState(0), [holdSeconds,setHoldSeconds]=useState(0), [sessionId,setSessionId]=useState(null);
-  const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true);
+  const [paused,setPaused]=useState(false), [saving,setSaving]=useState(false), [voice,setVoice]=useState(true), [completionSummary,setCompletionSummary]=useState(null);
 
   const say=useCallback((words)=>{ if(!voice || !("speechSynthesis" in window))return; window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(words)); },[voice]);
 
@@ -60,6 +60,8 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       const savedReps=Object.values(finishSnapshotRef.current).reduce((sum,value)=>sum+value.reps,0);
       const savedSeconds=Object.values(finishSnapshotRef.current).reduce((sum,value)=>sum+(value.duration_seconds||0),0);
       const savedExercises=Object.keys(finishSnapshotRef.current).length;
+      const records=Object.entries(finishSnapshotRef.current).map(([name,metrics])=>({name,reps:metrics.reps||0,holdSeconds:metrics.duration_seconds||0}));
+      setCompletionSummary({records,totalReps:savedReps,totalHoldSeconds:savedSeconds,exerciseCount:savedExercises,durationSeconds:Math.max(0,Math.floor((Date.now()-sessionStartedAtRef.current)/1000))});
       setMessage(`Saved ${savedReps} reps and ${savedSeconds}s of holds across ${savedExercises} exercise(s) to your workout history.`);
       say("Workout session saved.");
       stopCamera(); sessionRef.current=null; setSessionId(null); finishSnapshotRef.current=null;
@@ -80,7 +82,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       finishSnapshotRef.current=null;
       let session=sessions?.find(s=>s.status==="active");
       if(!session){const response=await api.post("/api/sessions");session=response.data;}
-      sessionRef.current=session.id; setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];lastFrame.current=0;setAngleValue(0);pausedRef.current=false;setPaused(false);
+      sessionRef.current=session.id; sessionStartedAtRef.current=Date.now(); setSessionId(session.id); repRef.current=0;setReps(0);repCounterRef.current=createRepCounterState();angleHistoryRef.current=[];lastFrame.current=0;setAngleValue(0);pausedRef.current=false;setPaused(false);
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
       streamRef.current=stream; videoRef.current.srcObject=stream; await videoRef.current.play();
       setStatus("loading");setMessage("Loading on-device pose and hand models…");
@@ -220,7 +222,7 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
   useEffect(()=>()=>{stopCamera();poseRef.current?.close();handRef.current?.close();if("speechSynthesis"in window)window.speechSynthesis.cancel();},[stopCamera]);
   useEffect(()=>{exerciseRef.current=exercise;},[exercise]);
 
-  return <section className="vision-layout">
+  return <><section className="vision-layout">
     <div className="panel vision-camera-panel">
       <div className="vision-stage">
         <video ref={videoRef} className="vision-video" playsInline muted/>
@@ -248,7 +250,9 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       </div>
       <div className="vision-disclaimer"><ShieldCheck size={15}/><span>Movement estimates are informational and may be inaccurate. Use a comfortable range of motion; stop if anything feels uncomfortable. Camera video is processed locally and is not stored or sent to the server.</span></div>
     </div>
-  </section>;
+  </section>
+  {completionSummary&&<div role="dialog" aria-modal="true" aria-labelledby="workout-summary-title" style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(5,8,5,.82)",backdropFilter:"blur(10px)",display:"grid",placeItems:"center",padding:20}}><div className="panel" style={{width:"min(560px,100%)",maxHeight:"85vh",overflowY:"auto",padding:24,border:"1px solid #48533e",boxShadow:"0 24px 90px #0009"}}><div className="eyebrow"><Activity size={14}/> SESSION COMPLETE</div><h2 id="workout-summary-title" style={{margin:"10px 0 4px"}}>Workout saved.</h2><p className="muted" style={{marginTop:0}}>Here’s a summary of the records saved to your account.</p><div className="progress-kpis" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))",margin:"18px 0"}}><div className="progress-kpi"><span>SESSION DURATION</span><b>{Math.floor(completionSummary.durationSeconds/60)}m {completionSummary.durationSeconds%60}s</b></div><div className="progress-kpi"><span>EXERCISES</span><b>{completionSummary.exerciseCount}</b></div><div className="progress-kpi"><span>REP ESTIMATES</span><b>{completionSummary.totalReps.toLocaleString()}</b></div><div className="progress-kpi"><span>TIMED HOLDS</span><b>{Math.floor(completionSummary.totalHoldSeconds/60)}m {completionSummary.totalHoldSeconds%60}s</b></div></div><h3 style={{marginBottom:10}}>Exercise breakdown</h3>{completionSummary.records.length?<div className="archive-list">{completionSummary.records.map(record=><div className="archive-row" key={record.name}><div className="archive-info"><b>{record.name}</b><span>{record.reps>0?`${record.reps} rep estimate${record.reps===1?"":"s"}`:"No rep record"}</span></div><div className="archive-total"><b>{record.holdSeconds>0?`${record.holdSeconds}s hold`:"—"}</b></div></div>)}</div>:<p className="muted">No exercise metrics were recorded in this session.</p>}<p className="tiny-note" style={{marginTop:14}}>Rep and hold values are experimental estimates and may be inaccurate.</p><button className="primary-btn full" style={{marginTop:12}} onClick={()=>setCompletionSummary(null)}>Done</button></div></div>}
+  </>;
 }
 
 function drawHand(ctx,landmarks,w,h){
