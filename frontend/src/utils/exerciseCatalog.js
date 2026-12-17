@@ -58,6 +58,26 @@ export function getExercise(name) {
   return EXERCISES.find(item => item.name === name) ?? EXERCISES[0];
 }
 
+/** Describes what the current camera pipeline estimates for a catalog entry. */
+export function getExerciseCapability(name) {
+  const item = getExercise(name);
+  const isHold = item.mode === "hold";
+  return {
+    type: isHold ? "hold_estimate" : "rep_estimate",
+    label: isHold ? "Timed-hold estimate" : "Rep estimate",
+    output: isHold ? "Estimated time in the configured joint-angle range" : "Estimated repetitions from joint-angle transitions",
+    metricLabel: ({
+      knee: "knee angle",
+      elbow: "elbow angle",
+      hip: "hip angle",
+      shoulder: "shoulder angle",
+      ankle: "ankle angle"
+    })[item.metric],
+    sideAware: Boolean(item.trackSides),
+    limitation: item.cue
+  };
+}
+
 function jointAngle(a, b, c) {
   if (!a || !b || !c) return 0;
   const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
