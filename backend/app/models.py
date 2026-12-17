@@ -68,7 +68,8 @@ class ExerciseRecord(Base):
         ForeignKey("workout_sessions.id", ondelete="CASCADE"), index=True
     )
     exercise_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    reps: Mapped[int] = mapped_column(Integer, nullable=False)
+    reps: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
