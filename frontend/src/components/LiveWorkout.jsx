@@ -148,6 +148,10 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       }
     } else {
       // Require a fresh, fully observed movement cycle after tracking loss.
+      // Clear the smoothing buffer too, so old angles cannot leak into the
+      // next detected frame after the person returns to camera view.
+      angleHistoryRef.current=[];
+      setAngleValue(0);
       repCounterRef.current=advanceRepCounter(repCounterRef.current,0,now,{},false).state;
     }
     if(hands.landmarks?.[0]){
