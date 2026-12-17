@@ -143,6 +143,10 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);
     if(pose.landmarks?.[0]){
       const pts=pose.landmarks[0], draw=new DrawingUtils(ctx);
+      if(now-trackingUiAt.current>=250){
+        trackingUiAt.current=now;
+        setTrackingQuality(assessPoseVisibility(pts,getExercise(exerciseRef.current).metric));
+      }
       draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#d7ff3f",lineWidth:3});
       draw.drawLandmarks(pts,{color:"#f1f0e8",lineWidth:1,radius:3});
       if(!pausedRef.current){
@@ -209,6 +213,10 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
       // Clear the smoothing buffer too, so old angles cannot leak into the
       // next detected frame after the person returns to camera view.
       angleHistoryRef.current=[];
+      if(now-trackingUiAt.current>=250){
+        trackingUiAt.current=now;
+        setTrackingQuality({level:"unavailable",score:0,message:"No pose detected. Move fully into the camera frame."});
+      }
       sideHistoryRef.current={left:[],right:[]};sideCounterRef.current={left:createRepCounterState(),right:createRepCounterState()};
       holdLastFrameRef.current=0;
       setAngleValue(0);
