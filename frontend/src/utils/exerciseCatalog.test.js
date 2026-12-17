@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXERCISE_CATEGORIES, EXERCISES, getExercise, getExerciseCapability, exerciseMetric, exerciseMetricsBySide } from "./exerciseCatalog.js";
+import { EXERCISE_CATEGORIES, EXERCISES, getExercise, getExerciseCapability, getCameraGuidance, exerciseMetric, exerciseMetricsBySide } from "./exerciseCatalog.js";
 
 test("catalog contains unique named movements across all categories", () => {
   assert.ok(EXERCISE_CATEGORIES.length >= 3);
@@ -114,4 +114,19 @@ test("every catalog entry clearly identifies its experimental tracking output", 
 test("hold and rep entries are never presented as the same capability", () => {
   assert.equal(getExerciseCapability("Plank hold").label, "Timed-hold estimate");
   assert.equal(getExerciseCapability("Squat").label, "Rep estimate");
+});
+
+test("every exercise has practical camera framing guidance", () => {
+  for (const item of EXERCISES) {
+    const guidance = getCameraGuidance(item.name);
+    assert.ok(guidance.height);
+    assert.ok(guidance.position);
+    assert.ok(guidance.framing);
+  }
+});
+
+test("camera guidance distinguishes floor, front and side views", () => {
+  assert.match(getCameraGuidance("Plank hold").height, /Low/);
+  assert.match(getCameraGuidance("Bicep curl").position, /directly/);
+  assert.match(getCameraGuidance("Squat").position, /perpendicular/);
 });
