@@ -322,7 +322,7 @@ function ProgressView({ sessions }) {
   const previousWeek = valid.filter(s=>inRange(s,startPreviousWeek,startThisWeek));
   const weekReps = list => list.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.reps)||0),0),0);
   const weekHolds = list => list.reduce((n,s)=>n+(s.exercises||[]).reduce((a,x)=>a+(Number(x.duration_seconds)||0),0),0);
-  const deltaLabel = (current,previous) => previous===0 ? (current>0?"+100% (from zero)":"No change") : `${current>=previous?"+":""}${Math.round((current-previous)/previous*100)}%`;
+  const deltaLabel = (current,previous) => previous===0 ? (current>0?"New activity":"No change") : `${current>=previous?"+":""}${Math.round((current-previous)/previous*100)}%`;
   const filteredHistory = valid.filter(s => {
     const exercises=s.exercises||[];
     const matchesQuery = !historyQuery || exercises.some(x=>(x.exercise_name||"").toLowerCase().includes(historyQuery.toLowerCase()));
