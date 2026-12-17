@@ -75,3 +75,6 @@ body{background:var(--gs-bg);color:var(--gs-bone)}
 .side-rep-split>span{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:.8px;color:#b5beaa}
 .side-rep-split b{font:700 18px "Space Grotesk";color:var(--gs-lime)}
 .side-rep-split small{grid-column:1/-1;font-size:8px;color:#92998d}
+
+.progress-hold-charts{margin-top:0}.hold-breakdown-list{display:grid;gap:17px;padding:18px 2px}.hold-breakdown-row{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;font-size:11px;color:#b8beb1}.hold-breakdown-row b{font:700 13px "Space Grotesk",sans-serif;color:var(--gs-bone)}.hold-breakdown-row>div{grid-column:1/-1;height:6px;border-radius:8px;background:#30362d;overflow:hidden}.hold-breakdown-row i{display:block;height:100%;border-radius:8px;background:var(--gs-lime)}
+@media(max-width:760px){.progress-hold-charts{grid-template-columns:1fr}}
