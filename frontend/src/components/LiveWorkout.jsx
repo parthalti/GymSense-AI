@@ -122,7 +122,8 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
     if(now-lastFrame.current<70){rafRef.current=requestAnimationFrame(loop);return;}
     lastFrame.current=now;
     const pose=poseRef.current.detectForVideo(video,now), hands=handRef.current.detectForVideo(video,now);
-    if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}\n    const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}
+    const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);
     if(pose.landmarks?.[0]){
       const pts=pose.landmarks[0], draw=new DrawingUtils(ctx);
       draw.drawConnectors(pts,PoseLandmarker.POSE_CONNECTIONS,{color:"#d7ff3f",lineWidth:3});
