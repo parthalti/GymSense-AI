@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FilesetResolver, PoseLandmarker, HandLandmarker, DrawingUtils } from "@mediapipe/tasks-vision";
 import { Activity, Camera, CameraOff, Check, CircleStop, Hand, LoaderCircle, Pause, Play, RefreshCw, ShieldCheck, Sparkles, Volume2 } from "lucide-react";
 import { advanceRepCounter, createRepCounterState } from "../utils/repCounter.js";
+import { advanceHoldTimer } from "../utils/holdTimer.js";
 import { EXERCISE_CATEGORIES, EXERCISES, DEFAULT_EXERCISE, getExercise, exerciseMetric } from "../utils/exerciseCatalog.js";
 
 const VISION_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm";
@@ -141,9 +142,15 @@ export default function LiveWorkout({ api, sessions, onCompleted }) {
         const rawAngle=exerciseMetric(pts,exerciseRef.current);
         if(selectedExercise.mode==="hold"){
           const inRange=rawAngle>=selectedExercise.minAngle&&rawAngle<=selectedExercise.maxAngle;
-          if(inRange){if(holdLastFrameRef.current)holdElapsedRef.current+=Math.min(now-holdLastFrameRef.current,120);holdLastFrameRef.current=now;}
-          else holdLastFrameRef.current=0;
-          setHoldSeconds(Math.floor(holdElapsedRef.current/1000));
+          const nextHold=advanceHoldTimer(
+            { elapsedMs: holdElapsedRef.current, lastFrameAt: holdLastFrameRef.current },
+            now,
+            inRange && rawAngle > 0 && !pausedRef.current
+          );
+          holdElapsedRef.current=nextHold.elapsedMs;
+          holdLastFrameRef.current=nextHold.lastFrameAt;
+          const displayedHoldSeconds=Math.floor(holdElapsedRef.current/1000);
+          setHoldSeconds(current=>current===displayedHoldSeconds?current:displayedHoldSeconds);
           setAngleValue(rawAngle>0?Math.round(rawAngle):0);
           repCounterRef.current=createRepCounterState();
         } else {
